@@ -1,0 +1,89 @@
+{
+  "app": {
+    "title": "EthioNext Shop",
+    "tagline": "Multi-tenant shop management with live inventory.",
+    "phaseOne": "Phase 1 Verification"
+  },
+  "switcher": {
+    "label": "Language",
+    "en": "EN",
+    "am": "አማ",
+    "om": "OM"
+  },
+  "showcase": {
+    "eyebrow": "In-Shop Only — Live Stock Showcase (No Delivery)",
+    "title": "Find real, live stock at shops near you.",
+    "description": "Every product below shows the exact quantity on the shelf right now. All sales happen in the shop — there is no online cart, checkout, or delivery.",
+    "noDelivery": "No delivery or online checkout."
+  },
+  "directory": {
+    "title": "Shop Directory",
+    "subtitle": "Live inventory, updated from each shop's batch stock.",
+    "openShop": "Open Shop",
+    "products": "Products",
+    "stockBadge": "Live Stock",
+    "specs": "Technical Specs",
+    "retailPrice": "Retail Price",
+    "noProducts": "This shop has no published products yet.",
+    "shopPhone": "Call Shop",
+    "shopHours": "Working Hours"
+  },
+  "stock": {
+    "inStock": "In Stock",
+    "lowStock": "Low Stock",
+    "outOfStock": "Out of Stock",
+    "unitsAvailable": "{{count}} available",
+    "callToInquire": "Call Shop to Inquire"
+  },
+  "plans": {
+    "title": "Subscription Plans",
+    "subtitle": "Pick the tier that fits your shop.",
+    "perMonth": "/month",
+    "currentPlan": "Current Plan",
+    "features": "Includes",
+    "mostPopular": "Most Popular",
+    "contactSales": "Contact Sales",
+    "unlimitedUsers": "up to {{count}} users",
+    "unlimitedProducts": "up to {{count}} products"
+  },
+  "otp": {
+    "title": "OTP Verification & Recovery Test",
+    "subtitle": "Send a real 6-digit code and verify it below.",
+    "purposeLabel": "Purpose",
+    "purpose": {
+      "verify_email": "Email Verification",
+      "reset_password": "Password Reset",
+      "recover_email": "Forgot Email Recovery"
+    },
+    "targetLabel": "Email or Phone Number",
+    "targetPlaceholder": "you@example.com or 09xxxxxxxx",
+    "codeLabel": "6-Digit Code",
+    "codePlaceholder": "000000",
+    "send": "Send OTP",
+    "resend": "Resend OTP",
+    "verify": "Verify Code",
+    "verifying": "Verifying...",
+    "sending": "Sending...",
+    "clear": "Clear",
+    "devBanner": "Dev Mode OTP — copy this code",
+    "devBannerNote": "Only shown when APP_ENV=local.",
+    "expiresIn": "Expires in {{seconds}} seconds",
+    "verified": "Code verified successfully.",
+    "alreadyUsed": "This code was already used. Request a new one.",
+    "expired": "This code has expired. Request a new one.",
+    "invalidCode": "That code is not correct. Check and try again.",
+    "tooManyAttempts": "Too many attempts. Request a new code.",
+    "sent": "OTP sent to {{target}}.",
+    "needTarget": "Enter an email address or phone number first.",
+    "recoveryHint": "Forgot Email? Look up your account by phone or shop subdomain, verify the OTP, then reset your email."
+  },
+  "statuses": {
+    "active": "Active",
+    "pending": "Pending",
+    "suspended": "Suspended"
+  },
+  "footer": {
+    "phase": "Phase 1 — Live inventory, in-shop POS foundation.",
+    "tax": "Tax is configured per shop."
+  }
+}

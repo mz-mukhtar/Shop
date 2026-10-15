@@ -1,0 +1,89 @@
+{
+  "app": {
+    "title": "EthioNext Shop",
+    "tagline": "Bulchiinsa daldalaawwan baay'ee, kuusaa kallattiidhaan.",
+    "phaseOne": "Mallattoo Sadarkaa 1"
+  },
+  "switcher": {
+    "label": "Afaan",
+    "en": "EN",
+    "am": "አማ",
+    "om": "OM"
+  },
+  "showcase": {
+    "eyebrow": "Daldalaa Keessatti Qofa — Agarsiisa Kuusaa Kallattiidhaan (Geessituun Hin Jiru)",
+    "title": "Kuusaa dhugaa fi kallattiidhaan daldalaawwan si biratti argadhu.",
+    "description": "Meeshaan armaan gadii baay'ina sirrii kaounterratti amma jiru agarsiisu. Gurgurtaan hundi daldalaa keessatti raawwatama — gaarii toora interneetii, kaffaltii yookaan geessituun hin jiru.",
+    "noDelivery": "Geessituun yookaan kaffaltii interneetii hin jiru."
+  },
+  "directory": {
+    "title": "Tarreeffama Daldalaawwanii",
+    "subtitle": "Kuusaa kallattiidhaan, kuusaa baatii daldalaa tokkoo irraa haaromsama.",
+    "openShop": "Daldalaa Bani",
+    "products": "Meeshaalee",
+    "stockBadge": "Kuusaa Kallattiidhaan",
+    "specs": "Ibsa Teeknikaa",
+    "retailPrice": "Gatii Gurgurtaa",
+    "noProducts": "Daldalanni kun meeshaalee maxxanfaman hin qabu.",
+    "shopPhone": "Daldalaa Bilbili",
+    "shopHours": "Yeroo Hojii"
+  },
+  "stock": {
+    "inStock": "Kuusaa Keessa",
+    "lowStock": "Kuusaa Xiqqaa",
+    "outOfStock": "Kuusaa Xumurame",
+    "unitsAvailable": "{{count}} argama",
+    "callToInquire": "Gaafachuuf Daldalaa Bilbili"
+  },
+  "plans": {
+    "title": "Karoora Miseensummaa",
+    "subtitle": "Sadarkaa daldalaa keessaniif mijatu filadhaa.",
+    "perMonth": "/ji'a",
+    "currentPlan": "Karoora Ammaa",
+    "features": "Kan of keessaa qabu",
+    "mostPopular": "Baay'ee Jaallatamu",
+    "contactSales": "Gurgurtaa Qunnamaa",
+    "unlimitedUsers": "hanguma {{count}} fayyadamaa",
+    "unlimitedProducts": "hanguma {{count}} meeshaa"
+  },
+  "otp": {
+    "title": "Qorannoo Mirkaneessa OTP fi Deebisuu",
+    "subtitle": "Koodii dijitaalii 6 dhugaa ergi, asitti mirkaneessi.",
+    "purposeLabel": "Kaayyoo",
+    "purpose": {
+      "verify_email": "Mirkaneessa Imeeylii",
+      "reset_password": "Jecha Darbii Haaromsuu",
+      "recover_email": "Imeeyii Irraanfame Deebisuu"
+    },
+    "targetLabel": "Imeeylii yookaan Lakkoofsa Bilbilaa",
+    "targetPlaceholder": "you@example.com yookaan 09xxxxxxxx",
+    "codeLabel": "Koodii Dijitaalii 6",
+    "codePlaceholder": "000000",
+    "send": "OTP Ergi",
+    "resend": "OTP Irra Deebi'ii Ergi",
+    "verify": "Koodii Mirkaneessi",
+    "verifying": "Mirkaneessaa jira...",
+    "sending": "Ergaa jira...",
+    "clear": "Haqi",
+    "devBanner": "OTP Haala Dev — koodii kana gariitti",
+    "devBannerNote": "Yeroo APP_ENV=local qofa mul'ata.",
+    "expiresIn": "{{seconds}} sakanii keessatti darbe",
+    "verified": "Koodiin milkaa'inaan mirkanaa'e.",
+    "alreadyUsed": "Koodiin kun durumaa fayyadame. Haaraa gaafadhu.",
+    "expired": "Yeroon koodii kanaa darbe. Haaraa gaafadhu.",
+    "invalidCode": "Koodiin kun sirrii miti. Ilaali, irra deebi'ii yaali.",
+    "tooManyAttempts": "Yaalii baay'ee. Koodii haaraa gaafadhu.",
+    "sent": "OTP gara {{target}} ergame.",
+    "needTarget": "Duras teessoo imeeylii yookaan lakkoofsa bilbilaa galchi.",
+    "recoveryHint": "Imeeyii irraanfatte? Akkaawuntii kee bilbila yookaan maqaa addaa daldalaatiin barbaadi, OTP mirkaneessi, achiin imeeyii jijjiiri."
+  },
+  "statuses": {
+    "active": "Hojii Irra",
+    "pending": "Eeggataa",
+    "suspended": "Dhaabame"
+  },
+  "footer": {
+    "phase": "Sadarkaa 1 — Kuusaa kallattiidhaan, bu'uura POS daldalaa keessatti.",
+    "tax": "Gibira daldalaa tokkoo tokkoo qindaa'ama."
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "app": {
+    "title": "ኢትዮኔክስት ሾፕ",
+    "tagline": "የበርካታ ደንበኞች የሱቅ አስተዳደር ከቀጥታ ክምችት ጋር።",
+    "phaseOne": "የፌዝ 1 ማረጋገጫ"
+  },
+  "switcher": {
+    "label": "ቋንቋ",
+    "en": "EN",
+    "am": "አማ",
+    "om": "OM"
+  },
+  "showcase": {
+    "eyebrow": "በሱቅ ውስጥ ብቻ — የቀጥታ ክምችት ማሳያ (መላኪያ የለም)",
+    "title": "በአቅራቢያዎ ሱቆች ውስጥ እውነተኛ የቀጥታ ክምችት ያግኙ።",
+    "description": "ከታች ያለ እያንዳንዱ ምርት በአሁኑ ጊዜ በመደርደሪያ ላይ ያለውን ትክክለኛ መጠን ያሳያል። ሁሉም ሽያጭ በሱቅ ውስጥ ይከናወናል — የመስመር ላይ ጋሪ፣ ክፍያ ወይም መላኪያ የለም።",
+    "noDelivery": "መላኪያ ወይም የመስመር ላይ ክፍያ የለም።"
+  },
+  "directory": {
+    "title": "የሱቆች ማውጫ",
+    "subtitle": "የቀጥታ ክምችት፣ ከየሱቁ የባች ክምችት የሚዘመን።",
+    "openShop": "ሱቅ ክፈት",
+    "products": "ምርቶች",
+    "stockBadge": "የቀጥታ ክምችት",
+    "specs": "የቴክኒክ ዝርዝሮች",
+    "retailPrice": "የችርቻሮ ዋጋ",
+    "noProducts": "ይህ ሱቅ ገና የታተሙ ምርቶች የሉትም።",
+    "shopPhone": "ሱቁን ደውል",
+    "shopHours": "የስራ ሰዓት"
+  },
+  "stock": {
+    "inStock": "በክምችት ውስጥ",
+    "lowStock": "ዝቅተኛ ክምችት",
+    "outOfStock": "ክምችት አልቋል",
+    "unitsAvailable": "{{count}} ተብሎ ይገኛል",
+    "callToInquire": "ለመጠየቅ ሱቁን ደውል"
+  },
+  "plans": {
+    "title": "የደንበኝነት ምድቦች",
+    "subtitle": "ለሱቅዎ የሚስማማውን ደረጃ ይምረጡ።",
+    "perMonth": "/ወር",
+    "currentPlan": "የአሁኑ ምድብ",
+    "features": "የሚያካትት",
+    "mostPopular": "በጣም ተወዳጅ",
+    "contactSales": "ሽያጭን ያግኙ",
+    "unlimitedUsers": "እስከ {{count}} ተጠቃሚዎች",
+    "unlimitedProducts": "እስከ {{count}} ምርቶች"
+  },
+  "otp": {
+    "title": "የOTP ማረጋገጫ እና እንደገና ማግኘት ሙከራ",
+    "subtitle": "እውነተኛ የ6 አሃዝ ኮድ ይላኩ እና ከታች ያረጋግጡ።",
+    "purposeLabel": "ዓላማ",
+    "purpose": {
+      "verify_email": "የኢሜይል ማረጋገጫ",
+      "reset_password": "የይለፍ ቃል ዳግም ማስጀመር",
+      "recover_email": "የተረሳ ኢሜይል መልሶ ማግኘት"
+    },
+    "targetLabel": "ኢሜይል ወይም የስልክ ቁጥር",
+    "targetPlaceholder": "you@example.com ወይም 09xxxxxxxx",
+    "codeLabel": "የ6 አሃዝ ኮድ",
+    "codePlaceholder": "000000",
+    "send": "OTP ላክ",
+    "resend": "OTP እንደገና ላክ",
+    "verify": "ኮድ አረጋግጥ",
+    "verifying": "በማረጋገጥ ላይ...",
+    "sending": "በመላክ ላይ...",
+    "clear": "አጽዳ",
+    "devBanner": "የDev Mode OTP — ይህን ኮድ ይቅዱ",
+    "devBannerNote": "APP_ENV=local ሲሆን ብቻ ይታያል።",
+    "expiresIn": "በ{{seconds}} ሰከንድ ውስጥ ይበቃል",
+    "verified": "ኮድ በተሳካ ሁኔታ ተረጋግጧል።",
+    "alreadyUsed": "ይህ ኮድ አስቀድሞ ተጠቅሟል። አዲስ ይጠይቁ።",
+    "expired": "የኮዱ ጊዜ አልቋል። አዲስ ይጠይቁ።",
+    "invalidCode": "ኮዱ ትክክል አይደለም። ይመልከቱ እና እንደገና ይሞክሩ።",
+    "tooManyAttempts": "በጣም ብዙ ሙከራዎች። አዲስ ኮድ ይጠይቁ።",
+    "sent": "OTP ወደ {{target}} ተልኳል።",
+    "needTarget": "በመጀመሪያ ኢሜይል አድራሻ ወይም የስልክ ቁጥር ያስገቡ።",
+    "recoveryHint": "ኢሜይል ረስተዋል? በስልክ ወይም በሱቅ ንዑስ ጎራ መለያዎን ይፈልጉ፣ OTP ያረጋግጡ፣ ከዚያ ኢሜይልዎን ይቀይሩ።"
+  },
+  "statuses": {
+    "active": "ንቁ",
+    "pending": "በጥበቃ ላይ",
+    "suspended": "ታግዷል"
+  },
+  "footer": {
+    "phase": "ፌዝ 1 — የቀጥታ ክምችት፣ የበሱቅ ውስጥ POS መሠረት።",
+    "tax": "ታክስ በየሱቁ ይዋቀራል።"
+  }
+}
