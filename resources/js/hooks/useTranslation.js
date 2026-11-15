@@ -16,7 +16,12 @@ function readStoredLocale() {
         return DEFAULT_LOCALE;
     }
 
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    let stored;
+    try {
+        stored = window.localStorage.getItem(STORAGE_KEY);
+    } catch {
+        return DEFAULT_LOCALE;
+    }
 
     return LOCALES.includes(stored) ? stored : DEFAULT_LOCALE;
 }
@@ -67,7 +72,11 @@ export function useTranslation() {
             return;
         }
 
-        window.localStorage.setItem(STORAGE_KEY, nextLocale);
+        try {
+            window.localStorage.setItem(STORAGE_KEY, nextLocale);
+        } catch {
+            // The language still changes when browser storage is unavailable.
+        }
         setLocale(nextLocale);
         window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { locale: nextLocale } }));
     }, []);

@@ -11,6 +11,8 @@
                 <h1 style="font-size:20px;margin:0 0 8px;">{{ config('app.name') }}</h1>
                 <p style="margin:0 0 20px;font-size:14px;color:#4b5563;">
                     Use the verification code below to continue.
+                    <span lang="am">ለመቀጠል ከታች ያለውን የማረጋገጫ ኮድ ይጠቀሙ።</span>
+                    <span lang="om">Itti fufuuf koodii mirkaneessaa armaan gadii fayyadamaa.</span>
                 </p>
 
                 <p style="font-size:32px;letter-spacing:6px;font-weight:bold;text-align:center;background:#f3f4f6;border-radius:8px;padding:18px;margin:0 0 20px;">
@@ -19,6 +21,8 @@
 
                 <p style="font-size:13px;color:#6b7280;margin:0 0 8px;">
                     This code expires in {{ $expiresInMinutes }} minutes and can only be used once.
+                    <span lang="am">ይህ ኮድ ከ{{ $expiresInMinutes }} ደቂቃ በኋላ ጊዜው ያልፋል፣ ለአንድ ጊዜ ብቻ ያገለግላል።</span>
+                    <span lang="om">Koodiin kun daqiiqaa {{ $expiresInMinutes }} booda yeroon isaa darba; yeroo tokko qofa tajaajila.</span>
                 </p>
                 <p style="font-size:13px;color:#6b7280;margin:0 0 24px;">
                     Requested for: {{ $otpCode->target_email_or_phone }}

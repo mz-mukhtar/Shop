@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Capabilities;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -35,9 +38,55 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        if ($request->is('shop*', 'platform/*')) {
+            Inertia::encryptHistory();
+        }
+
         return [
             ...parent::share($request),
-            //
+            'navigation' => function () use ($request): array {
+                $user = $request->user();
+                $links = [];
+                if (! $user || ! $user->hasVerifiedEmail()) {
+                    return $links;
+                }
+                $access = app(Capabilities::class);
+                if ($access->platform($user)) {
+                    $links[] = ['label' => 'adminui.platform', 'url' => route('platform.shops.index')];
+                }
+                $tenant = $user->tenant;
+                if ($tenant && $tenant->status === 'active' && $user->role !== 'super_admin') {
+                    $links = [...$links, ...app(TenantContext::class)->runForUser($user, function () use ($user, $access): array {
+                        $navigation = [];
+                        foreach (['shop.view' => ['adminui.portal', 'shop.home'], 'catalog.view' => ['catalogui.products', 'shop.products.index'], 'suppliers.view' => ['catalogui.suppliers', 'shop.suppliers.index'], 'inventory.view' => ['inventory.title', 'shop.inventory.index'], 'staff.view' => ['adminui.staff', 'shop.staff.index'], 'shop.settings.update' => ['adminui.settings', 'shop.settings']] as $capability => [$label, $route]) {
+                            if ($access->allows($user, $capability)) {
+                                $navigation[] = ['label' => $label, 'url' => route($route)];
+                                if ($capability === 'catalog.view') {
+                                    $navigation[] = ['label' => 'catalogui.categories', 'url' => route('shop.categories.index')];
+                                }
+                            }
+                        }
+
+                        return $navigation;
+                    })];
+                }
+
+                return $links;
+            },
+            'account' => fn (): ?array => $request->user() ? [
+                'name' => $request->user()->name,
+                'email' => $request->user()->email,
+                'verified' => $request->user()->hasVerifiedEmail(),
+            ] : null,
+            'workspace' => fn (): ?array => $request->routeIs('shop.*') && $request->user()?->tenant ? ['name' => $request->user()->tenant->name] : null,
+            'timeZone' => config('app.timezone'),
+            'status' => fn (): ?string => $request->session()->get('status'),
+            'accountRoutes' => [
+                'home' => route('home'), 'login' => route('login'), 'logout' => route('logout'),
+                'forgot' => route('password.request'), 'reset' => route('password.reset'),
+                'account' => route('account.show'), 'invitation' => route('invitation.show'), 'verification' => route('verification.notice'),
+                'sendCode' => route('verification.send'), 'verifyCode' => route('verification.verify'),
+            ],
         ];
     }
 }

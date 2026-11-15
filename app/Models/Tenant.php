@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\TaxMode;
+use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tenant extends Model
 {
-    /** @use HasFactory<\Database\Factories\TenantFactory> */
+    /** @use HasFactory<TenantFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -43,6 +44,9 @@ class Tenant extends Model
     {
         return [
             'working_hours' => 'array',
+            'assignment_starts_at' => 'datetime',
+            'assignment_ends_at' => 'datetime',
+            'plan_snapshot_json' => 'array',
             'parameter_schema_json' => 'array',
             'is_public_in_directory' => 'boolean',
             'tax_inclusive' => 'boolean',

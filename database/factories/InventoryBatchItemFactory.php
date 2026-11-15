@@ -3,9 +3,9 @@
 namespace Database\Factories;
 
 use App\Models\InventoryBatch;
-use App\Models\Product;
-use App\Models\Tenant;
 use App\Models\InventoryBatchItem;
+use App\Models\Product;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,20 +20,17 @@ class InventoryBatchItemFactory extends Factory
      */
     public function definition(): array
     {
-        $purchase = fake()->randomFloat(4, 50, 900);
-        $transport = round(fake()->randomFloat(4, 1, 40), 4);
-        $labor = round(fake()->randomFloat(4, 0, 20), 4);
 
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'batch_id' => InventoryBatch::factory(),
             'product_id' => Product::factory(),
             'qty_received' => 20,
             'qty_remaining' => 20,
-            'unit_purchase_cost' => $purchase,
-            'unit_transport_cost' => $transport,
-            'unit_labor_cost' => $labor,
-            'landed_unit_cost' => $purchase + $transport + $labor,
+            'unit_purchase_cost' => '100.0000',
+            'unit_transport_cost' => '2.0000',
+            'unit_labor_cost' => '1.0000',
+            'landed_unit_cost' => '103.0000',
             'suggested_selling_price' => 0,
         ];
     }

@@ -3,11 +3,11 @@
 namespace Database\Factories;
 
 use App\CustomerType;
-use App\Models\Tenant;
+use App\Models\Sale;
 use App\Models\User;
 use App\PaymentMethod;
+use App\Support\TenantContext;
 use App\TaxMode;
-use App\Models\Sale;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -23,10 +23,10 @@ class SaleFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'customer_id' => null,
-            'user_id' => User::factory(),
-            'reference_no' => 'INV-' . fake()->unique()->numberBetween(1000, 99999),
+            'user_id' => User::factory()->state(fn (): array => ['tenant_id' => app(TenantContext::class)->requireId()]),
+            'reference_no' => 'INV-'.fake()->unique()->numberBetween(1000, 99999),
             'sold_at' => now(),
             'customer_type' => CustomerType::WalkIn->value,
             'subtotal' => 0,

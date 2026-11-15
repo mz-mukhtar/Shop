@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\Tenant;
 use App\Models\Expense;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,7 +19,7 @@ class ExpenseFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'category' => fake()->randomElement(['Rent', 'Utilities', 'Transport', 'Salary']),
             'title' => fake()->sentence(3),
             'amount' => fake()->randomFloat(2, 100, 5000),

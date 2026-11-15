@@ -14,9 +14,11 @@ use App\Models\SaleLine;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\TenantContext;
 use App\TaxMode;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DemoShopSeeder extends Seeder
 {
@@ -54,6 +56,13 @@ class DemoShopSeeder extends Seeder
             ],
         );
 
+        app(TenantContext::class)->runForTenant($tenant, function () use ($tenant): void {
+            $this->seedAbdiPumpsData($tenant);
+        });
+    }
+
+    private function seedAbdiPumpsData(Tenant $tenant): void
+    {
         $owner = $this->seedStaff(
             $tenant,
             [
@@ -223,6 +232,13 @@ class DemoShopSeeder extends Seeder
             ],
         );
 
+        app(TenantContext::class)->runForTenant($tenant, function () use ($tenant): void {
+            $this->seedSelamHardwareData($tenant);
+        });
+    }
+
+    private function seedSelamHardwareData(Tenant $tenant): void
+    {
         $owner = $this->seedStaff(
             $tenant,
             [
@@ -482,7 +498,7 @@ class DemoShopSeeder extends Seeder
             'tenant_id' => $tenant->id,
             'customer_id' => null,
             'user_id' => $cashier->id,
-            'reference_no' => 'INV-'.strtoupper(\Illuminate\Support\Str::random(8)),
+            'reference_no' => 'INV-'.strtoupper(Str::random(8)),
             'sold_at' => now()->subDay(),
             'customer_type' => 'walk_in',
             'subtotal' => $unitPrice * $qty,

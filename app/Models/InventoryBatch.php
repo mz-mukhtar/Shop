@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\Exact;
+use Database\Factories\InventoryBatchFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,8 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InventoryBatch extends Model
 {
-    /** @use HasFactory<\Database\Factories\InventoryBatchFactory> */
-    use HasFactory, BelongsToTenant;
+    /** @use HasFactory<InventoryBatchFactory> */
+    use BelongsToTenant, HasFactory;
 
     protected $fillable = [
         'tenant_id',
@@ -32,10 +34,21 @@ class InventoryBatch extends Model
     {
         return [
             'received_date' => 'date',
+            'available_at' => 'immutable_datetime',
             'transport_total' => 'decimal:2',
             'labor_total' => 'decimal:2',
             'target_markup_percent' => 'decimal:4',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $batch): void {
+            abort_if($batch->getRawOriginal('posting_status') === 'posted', 409, 'inventory.immutable');
+        });
+        static::deleting(function (self $batch): void {
+            abort_if($batch->posting_status === 'posted', 409, 'inventory.immutable');
+        });
     }
 
     public function tenant(): BelongsTo
@@ -53,13 +66,14 @@ class InventoryBatch extends Model
         return $this->hasMany(InventoryBatchItem::class, 'batch_id');
     }
 
-    /**
-     * Value of goods still on hand for this batch.
-     */
-    public function getStockValueAttribute(): float
+    public function getStockValueAttribute(): string
     {
-        return (float) $this->items()->get()->sum(
-            fn (InventoryBatchItem $item): float => $item->qty_remaining * $item->landed_unit_cost
-        );
+        abort_unless($this->posting_status === 'posted', 409, 'inventory.legacy_pending');
+        $value = 0;
+        foreach (['purchase', 'transport', 'labor'] as $component) {
+            $value = Exact::add($value, (int) $this->items()->sum($component.'_remaining_cost4'), Exact::COST_MAX);
+        }
+
+        return Exact::format($value, 4);
     }
 }
