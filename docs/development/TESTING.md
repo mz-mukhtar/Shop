@@ -15,7 +15,7 @@ npm audit
 
 An unreachable audit registry is an incomplete check. Keep its error evidence and rerun when connectivity is restored. Verify server-only requirements with the [cPanel runtime checklist](../operations/CPANEL_PREPRODUCTION.md). Run `composer test -- --filter=PhaseZeroSetupTest` for the environment and seeder regression checks, or follow the [setup guide](SETUP.md) from a fresh checkout for the complete installation and repeat exercise.
 
-[GitHub Actions](../../.github/workflows/phase-zero.yml) runs the locked dependency checks and both database suites on PHP 8.4 and 8.5, then a separate build and Chromium job. It provisions no persistent environment and performs no deployment.
+[GitHub Actions](../../.github/workflows/phase-zero.yml) runs the locked dependency checks and both database suites on PHP 8.4 and 8.5, then a separate build, packaging and Chromium job. It provisions no persistent environment and performs no deployment.
 
 ## Isolated SQLite
 
@@ -55,6 +55,8 @@ The PHP HTTP process explicitly uses `variables_order=EGPCS` so Laravel's `LARAV
 All five suites run by default. A targeted run may name `inventory`, `account`, `administration`, `catalog` or `homepage`, each at most once. Every invocation creates fresh fixtures. Do not rerun a write-heavy suite manually against an already used fixture database and interpret identifier collisions as application failures.
 
 Chromium runs with `--no-sandbox` only in this dedicated local synthetic test context. Use the supplied loopback server and synthetic profile. In direct mode PHP serves `public/`. Split mode copies only the public files with a small index shim that invokes the original entry point. It checks the same compiled asset and route behavior with separate directories. These local runs do not emulate the provider's Apache/LiteSpeed directives, PHP handler, gate or TLS.
+
+To exercise production vendors and compiled-only pages, extract the candidate from the [package procedure](../operations/CPANEL_PREPRODUCTION.md) to a fresh temporary directory. Run the same browser suites with `python3 tests/run-browser.py --runtime-root "$release_dir/ethionext-shop" --split-document-root` from its matching source checkout. The runner prepares synthetic fixtures using the development checkout and serves requests from the archive in a separate preproduction PHP process. Inertia checks for original JSX files in local/testing environments. The preproduction archive resolves components through the compiled client.
 
 ## Phase 0 verification baseline
 

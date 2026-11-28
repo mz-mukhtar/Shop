@@ -63,7 +63,7 @@ jobs:
       - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
         with:
           php-version: '8.4'
-          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo_sqlite, xml
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo_mysql, pdo_sqlite, xml
           tools: composer:v2
           coverage: none
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
@@ -83,5 +83,9 @@ jobs:
           npm run build
       - name: Chromium with Laravel public as document root
         run: python3 tests/run-browser.py
-      - name: Chromium with a separate public directory
-        run: python3 tests/run-browser.py --split-document-root
+      - name: Package and test the extracted runtime with a separate public directory
+        run: |
+          release_dir="$(mktemp -d)"
+          python3 docs/operations/build-cpanel-release.py --commit HEAD --output "$release_dir"
+          tar -xzf "$release_dir"/ethionext-shop-*-cpanel.tar.gz -C "$release_dir"
+          python3 tests/run-browser.py --runtime-root "$release_dir/ethionext-shop" --split-document-root

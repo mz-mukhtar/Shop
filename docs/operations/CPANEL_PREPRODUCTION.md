@@ -109,6 +109,7 @@ FILESYSTEM_DISK=local
 CATALOG_IMAGE_BINARY=/verified/absolute/magick
 LOG_CHANNEL=daily
 LOG_LEVEL=warning
+INERTIA_SSR_ENABLED=false
 
 MAIL_MAILER=smtp
 MAIL_SCHEME=smtps
