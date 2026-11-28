@@ -1,0 +1,87 @@
+name: Phase 0 checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }} with SQLite and MariaDB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pcntl, pdo_mysql, pdo_sqlite, xml
+          tools: composer:v2
+          coverage: none
+      - name: Select the ImageMagick executable
+        run: |
+          image_binary="$(command -v magick || command -v convert)"
+          echo "CATALOG_IMAGE_BINARY=$image_binary" >> "$GITHUB_ENV"
+      - name: Validate and install PHP dependencies
+        run: |
+          composer validate --strict --no-check-publish
+          composer audit --locked
+          composer install --no-interaction --prefer-dist
+          composer check-platform-reqs --lock
+          php -r 'exit(PHP_INT_SIZE === 8 && extension_loaded("pdo_mysql") && extension_loaded("pdo_sqlite") ? 0 : 1);'
+      - name: SQLite acceptance
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          DB_URL: ''
+          ETHIONEXT_TEST_MYSQL: '0'
+        run: php vendor/bin/phpunit --order-by=random --random-order-seed=261115 --do-not-cache-result
+      - name: MariaDB acceptance and concurrency
+        run: |
+          docker pull mariadb:11.4
+          python3 tests/run-mariadb.py --order-by=random --random-order-seed=261115
+
+  browser:
+    name: Frontend build and Chromium acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
+        with:
+          php-version: '8.4'
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo_sqlite, xml
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - name: Install browser prerequisites
+        run: |
+          command -v chromium || command -v chromium-browser || command -v google-chrome
+          image_binary="$(command -v magick || command -v convert)"
+          echo "CATALOG_IMAGE_BINARY=$image_binary" >> "$GITHUB_ENV"
+          composer install --no-interaction --prefer-dist
+      - name: Clean frontend build and advisory check
+        run: |
+          npm ci
+          npm audit
+          npm run build
+      - name: Chromium with Laravel public as document root
+        run: python3 tests/run-browser.py
+      - name: Chromium with a separate public directory
+        run: python3 tests/run-browser.py --split-document-root

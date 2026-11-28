@@ -2,29 +2,50 @@
 
 ## Requirements
 
-Use the committed lockfiles. The verified environment is 64-bit PHP 8.5.11, Composer, Node.js 24.21.0/npm, SQLite and optionally MariaDB 11.4. Confirm your installed packages with `composer show --direct` and `npm ls --depth=0`; manifest ranges are not installed versions. Exact numeric code requires 64-bit integers. PHP needs the extensions required by Composer plus PDO SQLite/MySQL for the selected databases, fileinfo and process execution for media/testing.
+Use 64-bit PHP 8.4.1 or later within PHP 8 and Composer 2. The PHP version floor is set by the locked Symfony 8.1 packages. Use Node.js 24 for frontend and browser work. Install PDO SQLite for local development and PDO MySQL for the MariaDB suite. Composer checks the locked packages' other platform dependencies. The [testing guide](TESTING.md) records verified runtime versions.
 
-Image uploads require a maintained ImageMagick CLI at `CATALOG_IMAGE_BINARY` (default `/usr/bin/magick`), supported PNG/JPEG/WebP coders and a restrictive ImageMagick security policy. Missing image tooling disables upload safely; do not bypass decoding/sanitization. Docker, Python 3 and Chromium are test-runner prerequisites, not new production services.
+Product images require a maintained ImageMagick CLI with PNG, JPEG and WebP support and a restrictive coder policy. Set `CATALOG_IMAGE_BINARY` to the actual executable if it differs from `/usr/bin/magick`. Python 3, Chromium or Chrome, and Docker are tools for the applicable local test runners. [cPanel runtime checks](../operations/CPANEL_PREPRODUCTION.md)
 
-## Existing checkout: preserve its data
+## Install dependencies
 
-Do not overwrite `.env`, regenerate an existing application key, reset a database or run default seeders. The preserved demo database has only the original 17 migrations; six additional migrations are pending. Follow [DATABASE_MIGRATIONS.md](../operations/DATABASE_MIGRATIONS.md) for an authorized upgrade. Installing source is not permission to enable old accounts.
+```bash
+composer install --no-interaction --prefer-dist
+npm ci
+```
 
-Avoid `composer setup`: its current script generates a key and runs migrations. `composer create-project` hooks also create/migrate a default SQLite database. `composer test` clears the application config cache; use the explicit isolated PHPUnit command in [TESTING.md](TESTING.md) instead.
+`composer setup` is a shortcut for dependency installation only. It never initializes the environment, generates a key, migrates or seeds a database. Keep the checked-in lockfiles. Keep archived `Shop.zip` contents, databases, media, and credentials outside disposable test runtimes.
 
-## New isolated local environment
+## Initialize a fresh local environment
 
-1. Install from lockfiles with `composer install` and `npm ci` only when dependencies are absent. These are setup instructions, not commands automatically performed by repository maintenance. Preserve `.npmrc` script policy and do not replace lockfiles.
-2. Copy `.env.example` to `.env` only if `.env` does not exist. Set the application name and local URL. Generate an app key with `php artisan key:generate --no-interaction` only for this new environment with a blank key.
-3. Select a **new empty database**, for example a newly created `database/local-empty.sqlite`, and put its absolute path in `DB_DATABASE`. Keep `DB_CONNECTION=sqlite` and remove conflicting `DB_URL`. Confirm the destination is neither the existing demo nor any valuable database before running `php artisan migrate --no-interaction`.
-4. Do not run `DatabaseSeeder` or `DemoShopSeeder` as an installation/bootstrap procedure. They contain synthetic legacy demo identities and historical accounting demonstrations. If a fresh database needs initial manual plans, review `SubscriptionPlanSeeder` and its values first, then seed that class only on the explicitly selected new database. Plan assignment snapshots remain platform-controlled.
-5. Configure SMTP to a private local sink for verification/invitation/recovery. The default log mailer is intentionally rejected for credential delivery. Set valid sender and application URL; never put provider secrets into examples or test fixtures.
-6. Bootstrap the first platform administrator through the interactive trusted-console procedure in the migration runbook. No default login credential is supplied. Verify email before platform access, then provision a pending shop, invite its owner, assign an eligible plan and activate it through the implemented workflow.
+Use these steps only in a checkout that needs a new local environment. For an existing checkout, keep its `.env`, key and data. Use the [authorized migration process](../operations/DATABASE_MIGRATIONS.md) for an existing database.
 
-## Running the application
+```bash
+local_shop_db="$(mktemp /tmp/ethionext-local.XXXXXXXX)"
+APP_ENV=local php artisan shop:init-local --fresh --database="$local_shop_db" --no-interaction
+```
 
-Use `npm run dev` and `php artisan serve` in separate terminals, or the existing `composer run dev`. For compiled assets use `npm run build`. Inertia resolves pages under `resources/js/Pages`; layouts/components are under `resources/js/Components`. No standalone SPA/API server is needed.
+The initializer needs an explicitly selected, empty, writable SQLite file. It creates a private `.env` and app key once, with the selected absolute path. A repeat preserves an existing `.env` byte for byte. If a fresh init reports that the file already exists, use the existing configured path or start from a separate checkout. A missing key in an existing deployment needs the original backup. Rotate an existing key only through a deliberate key-management procedure.
 
-Private images belong to `storage/app/private/tenants/...` and are served through authorized controller routes; do not publish that directory with a storage symlink. Runtime caches, sessions, logs, local databases and generated build output stay ignored. `storage/` placeholders remain versioned.
+Before migrating, confirm that the effective environment is local and the displayed database is the file you just selected. Clear any inherited database overrides from the shell if they conflict with the new environment.
 
-[Testing](TESTING.md) creates its own databases and storage. It never requires resetting or seeding your local business database. Three-language interface verification does not imply approval of catalog-content translation fallback.
+```bash
+php artisan env --no-interaction
+php artisan config:show database.default --no-interaction
+php artisan config:show database.connections.sqlite --no-interaction
+php artisan migrate --no-interaction
+```
+
+Migration is a separate operation. It creates schema and preserves already-applied migrations on repeat. A different database needs its own authorization and checks.
+
+### Reference plans, administrator and optional demo
+
+- Review plan values, then run `php artisan db:seed --class=SubscriptionPlanSeeder --no-interaction` if the local database needs reference plans. It inserts missing slugs and preserves existing rows. The default `DatabaseSeeder` calls the same reference seeder.
+- Configure a private SMTP sink for invitation, verification and recovery mail. The log transport deliberately refuses credential delivery. If the sink uses plaintext SMTP on loopback, leave `MAIL_REQUIRE_TLS=false` locally. The cPanel procedure requires TLS.
+- Bootstrap the first administrator from a trusted interactive console. Verify email, provision a pending shop, assign an eligible plan, and activate the shop through the platform interface. [Bootstrap command and migration procedure](../operations/DATABASE_MIGRATIONS.md)
+- For a historical demo dataset, explicitly run `php artisan db:seed --class=DemoShopSeeder --no-interaction` in a fully migrated, disposable local or testing database with no shops or users. This dataset illustrates legacy stock and sales records. Use the browser fixtures or the normal platform workflow for current-feature acceptance. The demo seeder rejects other environments and databases that already contain shops or users. The cPanel runtime archive excludes it.
+
+## Start and test
+
+Use `npm run dev` and `php artisan serve` in separate terminals, or run `npm run build` for compiled assets and then start Artisan. Use `composer test` for the guarded in-memory SQLite test command. Tests create their own runtime files and data. [Verification commands](TESTING.md)
+
+Keep product images in `storage/app/private`, where the app can enforce tenant access through its routes. Keep the public directory free of private media symlinks, backups and environment files. [cPanel deployment layout](../operations/CPANEL_PREPRODUCTION.md)

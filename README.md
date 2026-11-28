@@ -11,19 +11,19 @@ EthioNext Shop is a multi-tenant retail management application for Ethiopian sho
 - Exact quantity/money utilities, supplier receiving, landed-cost component pools, batch stock, movement history and stock-count preparation/review.
 - React shop portal and public directory with English, Amharic and Afaan Oromo interface strings.
 
-**This is a verified development baseline, not a production-ready deployment.** Existing inventory conversion is partially blocked: the tested legacy clone has 83 validated scalar conversions and 56 blocked audit cases (48 precision cases and eight batch-provenance cases). The original database has not been migrated. Counts cannot post adjustments; POS, returns/refunds, financial reporting and automated billing remain later work.
+**Phase 0 provides a locally verified release foundation for restricted cPanel preproduction.** Actual hosting verification is pending. Existing inventory conversion remains partially blocked. The tested legacy clone has 83 validated scalar conversions and 56 blocked audit cases (48 precision and eight batch-provenance cases). The original database has not been migrated. Counts cannot post adjustments. POS, returns/refunds, financial reporting and automated billing remain later work.
 
 P-01/P-02/P-04/P-06/P-07 are approved. P-03 public-stock privacy, P-05 adjustment/return valuation and P-08 catalog-content translation remain unresolved. Public responses expose availability, not exact stock or costs. See the [decision register](docs/architecture/ARCHITECTURE_DECISIONS.md) and [legacy cutover procedure](docs/operations/LEGACY_INVENTORY_CUTOVER.md).
 
 ## Stack and requirements
 
-Laravel 13, Inertia 3, React 19, Tailwind CSS 4 and Vite 8. Use the committed Composer/npm lockfiles. Verified locally with 64-bit PHP 8.5.11, Node.js 24.21.0, SQLite 3.53.4 and MariaDB 11.4. Exact arithmetic requires 64-bit PHP. Product image sanitization requires the configured ImageMagick CLI. Python 3, Docker and Chromium are needed for the optional production-engine/browser test runners.
+Laravel 13, Inertia 3, React 19, Tailwind CSS 4 and Vite 8. Use the committed Composer/npm lockfiles. The locked PHP minimum is 64-bit PHP 8.4.1 within PHP 8. Product image sanitization requires the configured ImageMagick CLI. Python 3, Docker and Chromium or Chrome serve the local test runners. [Local setup and runtime requirements](docs/development/SETUP.md)
 
 ## Development
 
-Follow [SETUP.md](docs/development/SETUP.md) before running database commands. Use a new, explicitly selected local database; preserve any existing `.env`, app key and data. Do not use `composer setup`, default demo seeding or `migrate:fresh` on an existing checkout's database.
+Follow [SETUP.md](docs/development/SETUP.md) before running database commands. `composer setup` is dependency installation only. The explicit local initializer creates the environment and key for a new installation. Migration is separate. Preserve any existing `.env`, app key and data.
 
-With dependencies installed and your isolated development environment configured:
+With dependencies installed and your isolated development environment configured, run:
 
 ```bash
 npm run dev
@@ -36,15 +36,17 @@ Run `php artisan serve` in another terminal, or use the existing `composer run d
 From the repository root, with installed dependencies:
 
 ```bash
-APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_URL='' ETHIONEXT_TEST_MYSQL=0 php vendor/bin/phpunit --do-not-cache-result
+composer test
 python3 tests/run-mariadb.py --order-by=random --random-order-seed=261115
+npm ci
 npm run build
 python3 tests/run-browser.py
+python3 tests/run-browser.py --split-document-root
 ```
 
 The MariaDB runner requires an already available `mariadb:11.4` image; it never pulls an image. Both runners create disposable environments and stop their own services. The browser runner uses synthetic fixtures and private loopback SMTP; its captured credentials/artifacts must remain outside Git. Full prerequisites and safety guards are in [TESTING.md](docs/development/TESTING.md).
 
-Verified baseline: SQLite **209 passed / 21 MariaDB-only skips / 2,025 assertions**; MariaDB **230 passed / 2,244 assertions**, including independent-process races. Five Chromium suites cover account, administration, catalog, inventory and public flows in three languages at 360/768/1440 pixels. These checks do not prove production deliverability, restore capability, translation quality or legal tax compliance.
+See the [current Phase 0 baseline](docs/development/TESTING.md#phase-0-verification-baseline) for exact pass/skip counts and the comparison results. The [GitHub Actions workflow](.github/workflows/phase-zero.yml) runs the checks after push or on pull requests. Deployment remains manual. The [cPanel runbook](docs/operations/CPANEL_PREPRODUCTION.md) covers packaging, restricted hosting and restore acceptance.
 
 ## Engineering and operations
 

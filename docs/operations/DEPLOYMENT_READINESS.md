@@ -2,6 +2,8 @@
 
 This repository is ready for continued reviewed engineering, not an automatic production deployment. Passing isolated tests does not authorize migrations, activate demo accounts or resolve product policies.
 
+The [cPanel preproduction runbook](CPANEL_PREPRODUCTION.md) owns the Phase 0 package procedure, host acceptance matrix and restore checklist. Keep local verification and actual host evidence separate.
+
 ## Release gates
 
 - **Legacy inventory:** 83 validated scalar conversions and 56 blocked audit cases remain the tested clone outcome. Resolve precision/provenance using [LEGACY_INVENTORY_CUTOVER.md](LEGACY_INVENTORY_CUTOVER.md); preserve historical sales and unknown provenance.

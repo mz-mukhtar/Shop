@@ -37,6 +37,7 @@ Thumbs.db
 # Dedicated test output, never application images or documentation.
 /coverage/
 /test-results/
+/release-artifacts/
 /tests/browser/artifacts/
 /tests/browser/profiles/
 __pycache__/

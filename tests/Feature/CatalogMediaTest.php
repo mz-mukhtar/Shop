@@ -84,9 +84,10 @@ class CatalogMediaTest extends TestCase
     public function test_processing_and_storage_fail_closed_and_do_not_replace_existing_media(): void
     {
         [, $product] = $this->setupProduct();
+        $binary = config('catalog.image_binary');
         config(['catalog.image_binary' => '/unavailable/magick']);
         $this->postJson('/shop/products/'.$product->id.'/image', ['image' => $this->image(), 'lock_version' => 1])->assertUnprocessable()->assertJsonValidationErrors('image');
-        config(['catalog.image_binary' => '/usr/bin/magick']);
+        config(['catalog.image_binary' => $binary]);
         Storage::shouldReceive('disk')->with('local')->andReturnSelf();
         Storage::shouldReceive('put')->once()->andReturn(false);
         Storage::shouldReceive('delete')->zeroOrMoreTimes();

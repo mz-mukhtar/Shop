@@ -19,7 +19,7 @@ All live under `database/migrations/`. Preserve their filenames, ordering and or
 2. Take a consistent engine-appropriate backup of the database and private media; protect keys/configuration separately. Record schema/migration versions and integrity summaries. Rehearse restore into a disposable destination; a backup file alone is not restore evidence.
 3. Rehearse the complete upgrade on a verified disposable clone, preserving original users, tenant/plan associations, sales, lines, allocations and all quantity/value snapshots. Inspect conversion audits, foreign keys, constraints and ownership before cutover. Use MariaDB 11.4 for production-engine concurrency verification.
 4. Resolve or explicitly block ambiguous inventory under the cutover runbook. Do not manufacture historical FIFO/pools or silently accept incomplete conversion because migrations exited successfully.
-5. Quiesce conflicting application writes and apply the reviewed ordered migrations only after the preceding checks. Validate original-record preservation and current access boundaries. The default `composer setup` script is not this reviewed release procedure.
+5. Quiesce conflicting application writes and apply the reviewed ordered migrations only after the preceding checks. Validate original-record preservation and current access boundaries. `composer setup` installs dependencies only. Follow the [cPanel procedure](CPANEL_PREPRODUCTION.md) for a new, authorized restricted target.
 6. Review existing accounts individually before activation. Upgrades preserve IDs/password hashes/verified timestamps/tenancy but deliberately default legacy accounts to disabled and do not grant platform administration. Current eligible plan snapshots and owner assignment require audited administrative review.
 7. Verify invitations, email, session revocation, private media, public filters and tenant isolation in the target topology before opening access. Retain an auditable deployment/reconciliation record without credentials.
 
@@ -35,7 +35,7 @@ php artisan platform:bootstrap-admin 'operator@example.test' 'Platform Operator'
 
 Replace the synthetic identity with the authorized operator. Do not add `--no-interaction`: this command intentionally requires interactive password entry and confirmation, never a password argument. It serializes the bootstrap operation, refuses an existing email or existing explicit platform identity, and never promotes/enables a demo account. The new account must sign in and verify email before platform access. See `app/Console/Commands/BootstrapPlatformAdmin.php`.
 
-Do not run `DatabaseSeeder` to bootstrap a real administrator. Manual plan assignment and shop activation occur through the platform boundary, not owner-controlled settings or unrestricted model updates. No operational legacy-account activation tool is claimed merely because factories enable synthetic test users.
+`DatabaseSeeder` now inserts missing reference plans only. Bootstrap a real administrator using the interactive command above. Manual plan assignment and shop activation occur through the platform boundary, and legacy account activation requires a separate review.
 
 ## Constraints and recovery limits
 

@@ -17,8 +17,10 @@ use App\Models\User;
 use App\Support\TenantContext;
 use App\TaxMode;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class DemoShopSeeder extends Seeder
 {
@@ -27,8 +29,19 @@ class DemoShopSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->seedAbdiPumps();
-        $this->seedSelamHardware();
+        if (! app()->environment('local', 'testing') || ! in_array(config('app.env'), ['local', 'testing'], true)) {
+            throw new RuntimeException('Demo seeding is restricted to local and testing environments.');
+        }
+
+        DB::transaction(function (): void {
+            DB::table('platform_controls')->where('key', 'bootstrap')->lockForUpdate()->firstOrFail();
+            if (Tenant::query()->exists() || User::query()->exists()) {
+                throw new RuntimeException('Demo seeding requires a fresh disposable database without shops or users.');
+            }
+
+            $this->seedAbdiPumps();
+            $this->seedSelamHardware();
+        });
     }
 
     private function seedAbdiPumps(): void

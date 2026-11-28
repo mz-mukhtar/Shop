@@ -1,5 +1,6 @@
 """Run existing Chromium suites with isolated database, storage and SMTP."""
 
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -23,10 +24,14 @@ def free_port():
 def main():
     base = Path(__file__).resolve().parents[1]
     suites = ["inventory", "account", "administration", "catalog", "homepage"]
-    selected = sys.argv[1:] or suites
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split-document-root", action="store_true", help="Copy public assets to a separate disposable web directory.")
+    parser.add_argument("suites", nargs="*", metavar="SUITE")
+    args = parser.parse_args()
+    selected = args.suites or suites
     if len(set(selected)) != len(selected) or any(name not in suites for name in selected):
         raise SystemExit("Use unique suite names: " + ", ".join(suites))
-    chromium = shutil.which("chromium") or shutil.which("chromium-browser")
+    chromium = shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
     if not chromium or not shutil.which("node"):
         raise SystemExit("Installed Chromium and Node.js are required; nothing will be installed.")
     if not (base / "public/build/manifest.json").is_file() or (base / "public/hot").exists():
@@ -92,9 +97,19 @@ def main():
             b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress((b"\0" + b"\x20\x80\x60" * 2) * 2)) + chunk(b"IEND", b"")
         )
+        document_root = base / "public"
+        if args.split_document_root:
+            document_root = root / "web"
+            document_root.mkdir()
+            shutil.copytree(base / "public/build", document_root / "build")
+            for filename in [".htaccess", "favicon.ico", "robots.txt"]:
+                shutil.copy2(base / "public" / filename, document_root / filename)
+            private_entry = str(base / "public/index.php").replace("\\", "\\\\").replace("'", "\\'")
+            (document_root / "index.php").write_text(f"<?php\nrequire '{private_entry}';\n")
+
         # Laravel reads LARAVEL_STORAGE_PATH from $_ENV/$_SERVER. The HTTP SAPI
         # needs E enabled; getenv alone does not isolate storage_path().
-        start(["php", "-d", "variables_order=EGPCS", "-S", f"127.0.0.1:{http}", "-t", str(base / "public"), str(base / "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php")], "server.log", cwd=base / "public", env=env)
+        start(["php", "-d", "variables_order=EGPCS", "-S", f"127.0.0.1:{http}", "-t", str(document_root), str(base / "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php")], "server.log", cwd=document_root, env=env)
         start([chromium, "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", f"--remote-debugging-port={cdp}", f"--user-data-dir={root}/chromium", "about:blank"], "chromium.log")
         for _ in range(100):
             try:

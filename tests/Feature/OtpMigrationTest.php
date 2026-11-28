@@ -78,6 +78,6 @@ class OtpMigrationTest extends TestCase
         ]);
         $process->run();
         $this->assertFalse($process->isSuccessful());
-        $this->assertStringContainsString('isolated SQLite :memory:', $process->getErrorOutput());
+        $this->assertStringContainsString('isolated SQLite :memory:', $process->getErrorOutput().$process->getOutput());
     }
 }

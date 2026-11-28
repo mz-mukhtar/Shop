@@ -46,7 +46,7 @@ class SubscriptionPlanSeeder extends Seeder
         ];
 
         foreach ($plans as $plan) {
-            SubscriptionPlan::query()->updateOrCreate(
+            SubscriptionPlan::query()->firstOrCreate(
                 ['slug' => $plan['slug']],
                 $plan,
             );

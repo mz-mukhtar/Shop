@@ -8,6 +8,14 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        config(['app.asset_url' => 'https://assets.example.test']);
+    }
+
     /**
      * @template T
      *
