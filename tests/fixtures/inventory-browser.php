@@ -3,8 +3,10 @@
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\CatalogService;
+use App\Services\InventoryService;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Str;
 
 $database = (string) getenv('DB_DATABASE');
 if (getenv('ETHIONEXT_BROWSER_FIXTURE') !== '1' || getenv('DB_CONNECTION') !== 'sqlite' || ! preg_match('~\A/tmp/ethionext-phase3-[a-zA-Z0-9_]+/browser\.sqlite\z~', $database) || ! is_file($database)) {
@@ -17,6 +19,7 @@ if (config('database.default') !== 'sqlite' || config('database.connections.sqli
     throw new RuntimeException('Browser fixture is not isolated.');
 }
 $owner = User::where('email', 'catalog-owner@example.test')->sole();
+$storekeeper = User::factory()->create(['tenant_id' => $owner->tenant_id, 'role' => 'storekeeper', 'email' => 'inventory-storekeeper@example.test', 'password' => 'Inventory-Storekeeper-123']);
 $info = $app->make(TenantContext::class)->runForUser($owner, function () use ($owner, $app): array {
     $supplier = Supplier::factory()->create(['name' => 'Inventory browser supplier']);
     $products = [];
@@ -24,7 +27,13 @@ $info = $app->make(TenantContext::class)->runForUser($owner, function () use ($o
         $products[] = $app->make(CatalogService::class)->product($owner, ['name' => 'Inventory '.$name, 'sku' => 'INV-'.strtoupper($unit), 'unit' => $unit, 'selling_price' => '20.00'])->id;
     }
 
-    return ['supplier' => $supplier->id, 'products' => $products];
+    $receipt = $app->make(InventoryService::class)->draft($owner, [
+        'operation_key' => (string) Str::uuid(), 'supplier_id' => $supplier->id, 'received_date' => '2026-11-15',
+        'transport_total' => '0', 'labor_total' => '0',
+        'lines' => [['product_id' => $products[0], 'unit' => 'pcs', 'quantity' => '1', 'unit_purchase_cost' => '10', 'stock_status' => 'saleable']],
+    ]);
+
+    return ['supplier' => $supplier->id, 'products' => $products, 'conflict_receipt' => $receipt->id];
 });
 file_put_contents(dirname($database).'/inventory-info.json', json_encode($info, JSON_THROW_ON_ERROR));
 echo "Inventory browser fixture ready.\n";

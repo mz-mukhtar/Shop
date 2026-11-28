@@ -139,6 +139,7 @@
         "invalid_code": "Enter a valid, unused six-digit verification code.",
         "invalid_input": "Check this field and try again.",
         "throttled": "Too many requests. Wait before trying again.",
+        "retry_after": "Try again in {{seconds}} seconds.",
         "session_expired": "Your session has ended. Sign in again.",
         "access_pending": "Shop access is not available yet. You can continue browsing the public shop directory."
     },

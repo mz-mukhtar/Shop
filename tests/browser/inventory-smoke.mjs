@@ -71,6 +71,9 @@ async function screen(name) {
     screens.push(name);
 }
 async function api(path) { return evaluate(`fetch(${JSON.stringify(path)},{headers:{Accept:'application/json'}}).then(r=>r.status)`); }
+async function jsonPost(path, payload) {
+    return evaluate(`fetch(${JSON.stringify(path)}, {method:'POST',headers:{Accept:'application/json','Content-Type':'application/json','X-XSRF-TOKEN':decodeURIComponent(document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN=')).slice(11))},body:JSON.stringify(${JSON.stringify(payload)})}).then(r=>r.status)`);
+}
 async function login(email, password) {
     await navigate('/login', '[name=password]'); await fill('[name=email]', email); await fill('[name=password]', password); await submit('form'); await waitFor('location.pathname==="/account"');
 }
@@ -110,10 +113,63 @@ try {
     await waitFor('location.pathname.startsWith("/shop/stock-counts/") && Number.isInteger(Number(location.pathname.split("/").at(-1)))'); await screen('Count draft');
     await fill('main input[name^="actual."]', '3'); await submit('main form');
     await waitFor('Array.from(document.querySelectorAll("main button")).some(b=>b.innerText.startsWith("Record review"))');
-    await screen('Count submitted'); await submit('main form:last-of-type');
+    await screen('Count submitted');
+    const ownerCount = await evaluate('location.pathname');
+    assert.equal(await jsonPost(ownerCount + '/review', { lock_version: 2 }), 200);
+    await submit('main form:last-of-type');
+    await waitFor('document.querySelector("[role=alert]")');
+    assert.equal(await evaluate('location.pathname'), ownerCount);
+    assert.match(await evaluate('document.querySelector("[role=alert]").innerText'), /changed|Reload/i);
+    await screen('Stale count review');
     await waitFor('document.querySelector("main").innerText.includes("Reviewed — not posted")'); await screen('Count reviewed');
     await navigate(`/shop/inventory/${inventory.products[0]}`, 'table');
     assert.equal(await evaluate('document.querySelector("tbody tr td:nth-child(3)").innerText'), '2');
+    await click('header nav button'); await waitFor('location.pathname==="/"');
+    await login('inventory-storekeeper@example.test', 'Inventory-Storekeeper-123');
+    assert.equal(await api('/shop/staff'), 403);
+    const conflictReceipt = `/shop/receipts/${inventory.conflict_receipt}`;
+    await navigate(conflictReceipt, 'main table');
+    // A second tab posts successfully; this tab still holds the previous draft version.
+    assert.equal(await jsonPost(conflictReceipt + '/post', { operation_key: crypto.randomUUID(), lock_version: 1, confirmed: true }), 200);
+    await evaluate(`Array.from(document.querySelectorAll('main button')).find(b=>b.innerText==='Post receipt').click()`);
+    await waitFor('document.querySelector("dialog[open]")'); await submit('dialog[open] form');
+    await waitFor('document.querySelector("[role=alert]") && !document.querySelector("dialog[open]")');
+    assert.equal(await evaluate('location.pathname'), conflictReceipt);
+    assert.match(await evaluate('document.querySelector("[role=alert]").innerText'), /changed|Reload/i);
+    assert.equal(await evaluate('!!document.querySelector("main [role=status]")'), false);
+    await waitFor('document.activeElement?.getAttribute("role")==="alert"');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    assert.equal(await evaluate('document.activeElement?.getAttribute("role")==="alert"'), false);
+    await screen('Storekeeper receipt conflict');
+    await navigate('/shop/stock-counts', '[name=products]');
+    await click(`[name=products][value="${inventory.products[0]}"]`); await submit('main form');
+    await waitFor(`document.querySelector(${JSON.stringify('main input[name^="actual."]')})`);
+    const keeperCount = await evaluate('location.pathname');
+    const countLine = await evaluate(`Number(document.querySelector(${JSON.stringify('main input[name^="actual."]')}).name.split('.')[1])`);
+    assert.equal(await jsonPost(keeperCount + '/submit', { lock_version: 1, lines: [{ id: countLine, actual: '3' }] }), 200);
+    await fill('main input[name^="actual."]', '4'); await submit('main form');
+    await waitFor('document.querySelector("[role=alert]")');
+    assert.equal(await evaluate('location.pathname'), keeperCount);
+    assert.match(await evaluate('document.querySelector("[role=alert]").innerText'), /changed|Reload/i);
+    await screen('Storekeeper stale count');
+    await navigate('/shop/receipts/create', '[name=supplier_id]');
+    await select('[name=supplier_id]', inventory.supplier);
+    await select('[name="lines.0.product_id"]', inventory.products[0]);
+    await fill('[name="lines.0.quantity"]', '1'); await fill('[name="lines.0.unit_purchase_cost"]', '10');
+    // Exhaust the real per-account limiter with invalid requests which cannot mutate stock.
+    let limited = false;
+    for (let i = 0; i < 21; i++) {
+        const status = await jsonPost('/shop/receipts', {});
+        assert.ok([422, 429].includes(status));
+        if (status === 429) { limited = true; break; }
+    }
+    assert.equal(limited, true);
+    await submit('main form'); await waitFor('document.querySelector("[role=alert]")');
+    assert.equal(await evaluate('location.pathname'), '/shop/receipts/create');
+    assert.match(await evaluate('document.querySelector("[role=alert]").innerText'), /seconds/);
+    await waitFor('document.activeElement?.getAttribute("role")==="alert"');
+    await screen('Storekeeper receiving throttle');
     await click('header nav button'); await waitFor('location.pathname==="/"');
     await login('catalog-cashier@example.test', 'Catalog-Cashier-123');
     await navigate(`/shop/inventory/${inventory.products[0]}`, 'table'); await screen('Cashier stock');
@@ -122,7 +178,7 @@ try {
     assert.equal(await api('/shop/stock-counts'), 403);
     assert.equal(await evaluate('/Purchase value|Transport \(ETB\)|Labor \(ETB\)/.test(document.querySelector("main").innerText)'), false);
     assert.deepEqual(exceptions, []);
-    console.log(JSON.stringify({ screens, widths: [360,768,1440], languages: ['en','am','om'], receipt: 'draft, exact preview, confirmed post', count: 'snapshot, submit, review without stock change', cashier: 'cost and receiving restrictions verified', javascriptExceptions: exceptions }, null, 2));
+    console.log(JSON.stringify({ screens, widths: [360,768,1440], languages: ['en','am','om'], receipt: 'draft, exact preview, confirmed post', count: 'snapshot, submit, review without stock change', storekeeper: 'stale receipt and count redirects, real throttle and retry guidance, keyboard error focus', cashier: 'cost and receiving restrictions verified', javascriptExceptions: exceptions }, null, 2));
 } catch (error) {
     console.error(JSON.stringify({ failed: error.message, exceptions, alerts: await evaluate('Array.from(document.querySelectorAll("[role=alert]")).map(e=>e.innerText)') }));
     throw error;

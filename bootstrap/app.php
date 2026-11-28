@@ -5,13 +5,14 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequirePlatformAccess;
 use App\Http\Middleware\ResetTenantContext;
 use App\Http\Middleware\ResolveTenantContext;
+use App\Support\BusinessErrorRedirect;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -37,17 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->render(function (HttpException $exception, Request $request): ?RedirectResponse {
-            if (in_array($exception->getStatusCode(), [409, 429], true) && ! $request->expectsJson() && $request->routeIs('platform.*', 'shop.*')) {
-                $route = $request->routeIs('platform.*') ? ($request->route('tenant') ? route('platform.shops.show', $request->route('tenant')) : route('platform.shops.create')) : ($request->routeIs('shop.settings.*') ? route('shop.settings') : route('shop.staff.index'));
-
-                foreach (['products', 'categories', 'suppliers', 'imports'] as $area) {
-                    if ($request->routeIs('shop.'.$area.'.*')) {
-                        $route = route('shop.'.$area.'.index');
-                    }
-                }
-
-                return redirect($route)->withErrors(['operation' => $exception->getStatusCode() === 429 ? 'authui.throttled' : ((str_starts_with($exception->getMessage(), 'adminui.') || str_starts_with($exception->getMessage(), 'catalogui.')) ? $exception->getMessage() : 'adminui.conflict')]);
+        $exceptions->render(function (HttpException $exception, Request $request): ?Response {
+            if ($response = app(BusinessErrorRedirect::class)->render($request, $exception)) {
+                return $response;
             }
             if ($exception->getStatusCode() === 429 && ! $request->expectsJson()
                 && $request->is('login', 'forgot-password', 'reset-password', 'invitation', 'account/verification-code', 'account/verify-email')) {

@@ -139,6 +139,7 @@
         "invalid_code": "Koodii dijiitii ja’aa sirrii fi itti hin fayyadamin galchaa.",
         "invalid_input": "Dirree kana ilaalaa, irra deebi’aa yaalaa.",
         "throttled": "Gaaffii baay’eetu ergame. Irra deebi’anii yaaluu dura eegaa.",
+        "retry_after": "Sekondii {{seconds}} booda irra deebi’ii yaali.",
         "session_expired": "Turtiin keessan xumurameera. Irra deebi’aa seenaa.",
         "access_pending": "Seensi suuqii ammatti hin jiru. Galmee suuqota uummataa ilaaluun itti fufuu dandeessu."
     },

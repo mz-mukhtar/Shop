@@ -81,6 +81,7 @@ class HandleInertiaRequests extends Middleware
             'workspace' => fn (): ?array => $request->routeIs('shop.*') && $request->user()?->tenant ? ['name' => $request->user()->tenant->name] : null,
             'timeZone' => config('app.timezone'),
             'status' => fn (): ?string => $request->session()->get('status'),
+            'operationRetryAfter' => fn (): ?string => $request->session()->get('operationRetryAfter'),
             'accountRoutes' => [
                 'home' => route('home'), 'login' => route('login'), 'logout' => route('logout'),
                 'forgot' => route('password.request'), 'reset' => route('password.reset'),
