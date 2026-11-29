@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Services\CustomerReturns;
+use App\Services\OwnerReports;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class ReturnsController extends Controller
         return response()->json($service->manage($request->user(), $request->input('operation_key', ''), $request->all()));
     }
 
-    public function index(Request $request, CustomerReturns $service): Response
+    public function index(Request $request, CustomerReturns $service, OwnerReports $reports): Response
     {
         $user = $request->user();
         $mode = $service->settings()['mode'];
@@ -45,6 +46,13 @@ class ReturnsController extends Controller
             $record = $service->record((int) $request->input('return'));
             abort_unless($service->eligible($user, $record->mode), 403);
             $sale = $service->sale($record->sale_id, $user);
+        }
+        $period = $reports->detail($request, 'refund', (int) $request->query('return'));
+        if ($period) {
+            return Inertia::render('Shop/Records/Refund', [
+                'reportUrl' => route('shop.reports.index', $reports->parameters($period)),
+                'reference' => $sale->reference_no, 'refund' => $record->refund_minor, 'tax' => $record->tax_minor, 'posted' => $record->posted_at,
+            ]);
         }
         $list = $ledger->table('customer_returns')->when($user->role === 'storekeeper', fn ($q) => $q->where('mode', 'one'))->latest('id')->simplePaginate(20, ['id', 'sale_id', 'status', 'mode', 'refund_minor']);
         $lines = $sale ? $ledger->table('sale_lines')->where('sale_id', $sale->id)->orderBy('id')->get(['id', 'description', 'unit_snapshot', 'qty_milli'])->map(function ($l) use ($ledger) {

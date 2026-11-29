@@ -9,7 +9,10 @@ use App\Support\Capabilities;
 use App\Support\Exact;
 use App\Support\TenantContext;
 use Closure;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -68,6 +71,33 @@ class RetailLedger
 
             return ['id' => $id, 'replay' => false];
         }, 3);
+    }
+
+    public function ticket(Request $request, array $payload): string
+    {
+        return Crypt::encryptString(json_encode([
+            'actor' => $request->user()->id,
+            'tenant' => $this->context->requireId(),
+            'path' => $request->path(),
+            'payload' => $payload,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    public function restoreSubmission(Request $request): void
+    {
+        if (! $request->has('ticket')) {
+            return;
+        }
+        $request->validate(['ticket' => 'required|string|max:12000']);
+        try {
+            $ticket = json_decode(Crypt::decryptString($request->string('ticket')->toString()), true, flags: JSON_THROW_ON_ERROR);
+        } catch (DecryptException|\JsonException) {
+            abort(422, 'retail.invalid');
+        }
+        abort_unless(($ticket['actor'] ?? null) === $request->user()->id
+            && ($ticket['tenant'] ?? null) === $this->context->requireId()
+            && ($ticket['path'] ?? null) === $request->path(), 403);
+        $request->replace($ticket['payload']);
     }
 
     public function expected(int $session): int

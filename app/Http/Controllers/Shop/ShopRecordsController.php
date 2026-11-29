@@ -88,19 +88,27 @@ class ShopRecordsController extends Controller
     {
         $actor = $request->user();
         $this->check($actor, 'expenses.view');
-        $period = $reports->period($request->query());
+        $detail = $reports->detail($request, 'expense', (int) $request->query('id'));
+        $period = $detail ?? $reports->period($request->query());
         $rows = $this->ledger->table('expenses')->whereBetween('expense_date', [$period['from'], $period['to']])->whereNotNull('policy_version')->select(['id', 'title', 'expense_date', 'notes', 'amount_minor', 'actor_id', 'reversal_of'])
-            ->selectSub(DB::table('expenses as reversed')->whereColumn('reversed.tenant_id', 'expenses.tenant_id')->whereColumn('reversed.reversal_of', 'expenses.id')->select('id'), 'reversed_by')
+            ->selectSub(DB::table('expenses as reversed')->whereColumn('reversed.tenant_id', 'expenses.tenant_id')->whereColumn('reversed.reversal_of', 'expenses.id')->when($detail, fn ($q) => $q->whereIn('reversed.id', $reports->results($period, 'expense.reverse')))->select('id'), 'reversed_by')
             ->when($request->filled('id'), fn ($q) => $q->where('id', (int) $request->query('id')))->orderByDesc('expense_date')->orderByDesc('id')->simplePaginate(20)->withQueryString();
 
-        return Inertia::render('Shop/Records/Expenses', ['period' => $period, 'today' => CarbonImmutable::now(OwnerReports::ZONE)->toDateString(), 'records' => $rows, 'canRecord' => $this->ledger->access->allows($actor, 'expenses.record'), 'canReverse' => $this->ledger->access->allows($actor, 'expenses.reverse')]);
+        return Inertia::render('Shop/Records/Expenses', ['reportUrl' => $detail ? route('shop.reports.index', $reports->parameters($period)) : null, 'scopeKey' => $actor->tenant_id.'-'.$actor->id, 'period' => $period, 'today' => CarbonImmutable::now(OwnerReports::ZONE)->toDateString(), 'records' => $rows, 'canRecord' => ! $detail && $this->ledger->access->allows($actor, 'expenses.record'), 'canReverse' => ! $detail && $this->ledger->access->allows($actor, 'expenses.reverse')]);
     }
 
     public function expense(Request $request, ?int $id = null): JsonResponse
     {
+        $this->ledger->restoreSubmission($request);
         $today = CarbonImmutable::now(OwnerReports::ZONE)->toDateString();
         $data = $request->validate($id ? ['reason' => 'required|string|max:240'] : ['title' => 'required|string|max:120', 'reason' => 'required|string|max:240', 'amount' => 'required|string|max:22', 'date' => 'required|date_format:Y-m-d|before_or_equal:'.$today]);
         $kind = $id ? 'expense.reverse' : 'expense.record';
+        if ($request->boolean('prepare')) {
+            $this->check($request->user(), $id ? 'expenses.reverse' : 'expenses.record');
+            $key = $request->validate(['operation_key' => 'required|uuid']);
+
+            return response()->json(['ticket' => $this->ledger->ticket($request, $data + $key)]);
+        }
         $result = $this->ledger->run($request->user(), $kind, $request->input('operation_key', ''), [$id, $data], fn (User $u) => $this->check($u, $id ? 'expenses.reverse' : 'expenses.record'), function (User $u, Tenant $tenant) use ($id, $today, $data): int {
             $original = $id ? ($this->ledger->table('expenses')->whereNotNull('policy_version')->lockForUpdate()->find($id) ?? abort(404)) : null;
             abort_if($original && ($original->reversal_of !== null || $this->ledger->table('expenses')->where('reversal_of', $id)->exists()), 409, 'retail.state');
@@ -117,11 +125,14 @@ class ShopRecordsController extends Controller
     public function reports(Request $request, OwnerReports $reports): Response|StreamedResponse
     {
         $actor = $request->user();
-        $period = $reports->period($request->query());
+        if ($request->routeIs('shop.reports.export')) {
+            $this->check($actor, 'reports.export');
+        }
+        $period = $reports->snapshot($actor, $request->query());
+        $parameters = $reports->parameters($period);
         $data = $reports->data($actor, $period);
         $records = $data['records'];
         if ($request->routeIs('shop.reports.export')) {
-            $this->check($actor, 'reports.export');
             $rows = function () use ($data, $period, $records): iterable {
                 yield ['From', 'To', 'Metric', 'Value', 'Unit'];
                 foreach ($data['totals'] as $key => $value) {
@@ -139,7 +150,7 @@ class ShopRecordsController extends Controller
                     }
                 }
                 yield ['Posted UTC', 'Kind', 'ID', 'Reference', 'Amount (ETB)'];
-                foreach ($records?->cursor() ?? [] as $r) {
+                foreach ($records?->lazy(250) ?? [] as $r) {
                     yield [$r->moment, $r->kind, $r->id, $r->label, Exact::format((int) $r->amount, 2)];
                 }
             };
@@ -150,17 +161,17 @@ class ShopRecordsController extends Controller
         $canReturn = app(CustomerReturns::class)->eligible($actor, 'two');
         $canExpense = $this->ledger->access->allows($actor, 'expenses.view');
         $canDrawer = $this->ledger->access->allows($actor, 'cash.entries.view', null, true);
-        $page = $records?->simplePaginate(25)->withQueryString()->through(function ($r) use ($period, $canSale, $canReturn, $canExpense, $canDrawer) {
+        $page = $records?->simplePaginate(25)->appends($parameters)->through(function ($r) use ($parameters, $canSale, $canReturn, $canExpense, $canDrawer) {
             $r->url = match ($r->kind) {
-                'sale' => $canSale ? route('shop.sales.receipt', $r->id) : null,
-                'refund' => $canReturn ? route('shop.returns.index', ['return' => $r->id]) : null,
-                'close' => $canDrawer ? route('shop.sales.entries', $r->id) : null,
-                'expense' => $canExpense ? route('shop.expenses.index', ['id' => $r->id, 'from' => $period['from'], 'to' => $period['to']]) : null,
+                'sale' => $canSale ? route('shop.sales.receipt', ['id' => $r->id] + $parameters) : null,
+                'refund' => $canReturn ? route('shop.returns.index', ['return' => $r->id] + $parameters) : null,
+                'close' => $canDrawer ? route('shop.sales.entries', ['id' => $r->id] + $parameters) : null,
+                'expense' => $canExpense ? route('shop.expenses.index', ['id' => $r->id] + $parameters) : null,
             };
 
             return $r;
         });
 
-        return Inertia::render('Shop/Records/Reports', ['period' => $period, 'canExport' => $this->ledger->access->allows($actor, 'reports.export'), 'canStock' => $this->ledger->access->allows($actor, 'inventory.view'), ...$data, 'records' => $page]);
+        return Inertia::render('Shop/Records/Reports', ['period' => $parameters + ['at' => $period['at']], 'canExport' => $this->ledger->access->allows($actor, 'reports.export'), 'canStock' => $this->ledger->access->allows($actor, 'inventory.view'), ...$data, 'records' => $page]);
     }
 }

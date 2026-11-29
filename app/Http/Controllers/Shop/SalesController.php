@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Services\CashCheckout;
 use App\Services\CustomerReturns;
+use App\Services\OwnerReports;
 use App\Services\RetailLedger;
 use App\Support\Exact;
 use App\Support\PlanEligibility;
@@ -65,6 +66,7 @@ class SalesController extends Controller
 
     public function drawer(Request $request, string $action, RetailLedger $ledger): JsonResponse
     {
+        $ledger->restoreSubmission($request);
         $fields = match ($action) {
             'till.create' => ['name' => 'required|string|max:80'],
             'cash.open' => ['till' => 'required|integer|min:1', 'amount' => 'required|string|max:22'],
@@ -73,32 +75,44 @@ class SalesController extends Controller
             default => ['session' => 'required|integer|min:1', 'amount' => 'required|string|max:22', 'reason' => 'required|string|max:180'],
         };
 
-        return response()->json($ledger->drawer($request->user(), $action, $request->validate(['operation_key' => 'required|uuid', ...$fields])));
+        $data = $request->validate(['operation_key' => 'required|uuid', ...$fields]);
+        if ($request->boolean('prepare') && in_array($action, ['cash.in', 'cash.out'], true)) {
+            $session = $ledger->table('cash_sessions')->find($data['session']) ?? abort(404);
+            abort_unless($ledger->access->allows($request->user(), 'cash.move', $ledger->scope($request->user(), $session->user_id)), 403);
+
+            return response()->json(['ticket' => $ledger->ticket($request, $data)]);
+        }
+
+        return response()->json($ledger->drawer($request->user(), $action, $data));
     }
 
-    public function entries(Request $request, int $id, RetailLedger $ledger): Response
+    public function entries(Request $request, int $id, RetailLedger $ledger, OwnerReports $reports): Response
     {
         $actor = $request->user();
         $session = $ledger->table('cash_sessions')->find($id) ?? abort(404);
         abort_unless($ledger->access->allows($actor, 'cash.entries.view', $ledger->scope($actor, $session->user_id), true), 403);
-        $entries = $ledger->table('cash_entries')->where('session_id', $id)
+        $period = $reports->detail($request, 'close', $id);
+        $entries = $ledger->table('cash_entries')->when($period, fn ($q) => $q->where('operation_id', '<=', $period['last']))->where('session_id', $id)
             ->select(['id', 'kind', 'posted_at', 'reason', 'amount_minor'])
             ->selectSub($ledger->table('users')->whereColumn('users.id', 'cash_entries.actor_id')->select('name'), 'actor')
-            ->orderByDesc('id')->simplePaginate(30);
+            ->orderByDesc('id')->simplePaginate(30)->withQueryString();
 
         return Inertia::render('Shop/Sales/Drawer', [
+            'reportUrl' => $period ? route('shop.reports.index', $reports->parameters($period)) : null,
             'till' => $ledger->table('cash_tills')->where('id', $session->till_id)->value('name'),
             'expected' => $session->expected_minor ?? $ledger->expected($id), 'counted' => $session->counted_minor,
             'variance' => $session->variance_minor, 'entries' => $entries,
         ]);
     }
 
-    public function receipt(Request $request, int $id, RetailLedger $ledger): Response
+    public function receipt(Request $request, int $id, RetailLedger $ledger, OwnerReports $reports): Response
     {
         $sale = Sale::query()->whereNotNull('policy_version')->findOrFail($id);
         abort_unless($ledger->access->allows($request->user(), 'sales.view', $sale), 403);
 
-        return Inertia::render('Shop/Sales/Receipt', ['canReturn' => app(CustomerReturns::class)->eligible($request->user(), app(CustomerReturns::class)->settings()['mode']), 'sale' => $sale->only(['id', 'sold_at', 'reference_no', 'subtotal_minor', 'tax_amount_minor', 'total_minor', 'currency']),
+        $period = $reports->detail($request, 'sale', $id);
+
+        return Inertia::render('Shop/Sales/Receipt', ['reportUrl' => $period ? route('shop.reports.index', $reports->parameters($period)) : null, 'canReturn' => app(CustomerReturns::class)->eligible($request->user(), app(CustomerReturns::class)->settings()['mode']), 'sale' => $sale->only(['id', 'sold_at', 'reference_no', 'subtotal_minor', 'tax_amount_minor', 'total_minor', 'currency']),
             'lines' => $ledger->table('sale_lines')->where('sale_id', $id)->orderBy('id')->get(['description', 'unit_snapshot', 'qty_milli', 'unit_price_minor', 'line_total_minor', 'line_tax_minor']),
             'payment' => $ledger->table('cash_payments')->where('sale_id', $id)->firstOrFail(['tender_minor', 'change_minor', 'retained_minor'])]);
     }

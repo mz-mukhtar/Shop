@@ -54,7 +54,7 @@ export default function AccountLayout({ title, children, wide = false }) {
                     <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-7">
                         <h1 className="mb-5 break-words text-2xl font-semibold tracking-tight text-emerald-950">{t(title)}</h1>
                         {!operation && status && <p role="status" className="mb-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{t(status)}</p>}
-                        {operationError}{children}
+                        {page.props.reportUrl && <Link href={page.props.reportUrl} className="mb-3 inline-flex min-h-11 items-center underline">{t('retail.back_report')}</Link>}{operationError}{children}
                     </section>
                 </main>
             </div>

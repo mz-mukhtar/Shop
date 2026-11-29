@@ -477,6 +477,11 @@
         "no_photo": "Suuraan hin jiru. Suuraa malee tarreeffama dursee ilaaluu dandeessu."
     },
     "retail": {
+        "money_recorded": "Galmaa’eera. Sochii maallaqaa hin irra deebi’in. Galmee",
+        "money_uncertain": "Mirkaneessi eegamaa jira. Galmee biraa dura isa kana ilaali.",
+        "check_submission": "Haala galmee ilaali",
+        "report_cutoff": "Galmeewwan hanga",
+        "back_report": "Gara gabaasa kanaatti deebi’i",
         "sales": "Gurgurtaa",
         "cash_limit": "Maallaqni saanduqa keessa jiru hin ga’u. Haftee ilaali.",
         "duplicate": "Maqaan kun duraan jira.",

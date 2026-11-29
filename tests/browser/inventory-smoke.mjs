@@ -223,6 +223,31 @@ try {
     await waitFor('document.querySelector("select[name=till]")');
     await fill('form:has([name=till]) [name=amount]','100'); await submit('form:has([name=till])');
     await waitFor('document.querySelector("[name=product_id_query]")');
+    async function loseConfirmation(path) {
+        await evaluate(`(() => {
+            const original = window.fetch;
+            window.fetch = async (...args) => {
+                const response = await original(...args);
+                if (args[0] === ${JSON.stringify(path)} && JSON.parse(args[1].body || '{}').ticket && response.ok) {
+                    window.fetch = original;
+                    throw new TypeError('Synthetic lost confirmation');
+                }
+                return response;
+            };
+        })()`);
+    }
+    async function recoverMoney(page, selector) {
+        await waitFor('document.body.innerText.includes("Check submission status")');
+        await navigate(page, selector);
+        await evaluate("[...document.querySelectorAll('main button')].find(b=>b.textContent==='Check submission status').click()");
+        await waitFor('document.body.innerText.includes("Do not repeat the cash movement") && !document.body.innerText.includes("Check submission status")');
+    }
+    for (const [kind, label] of [['cash.in','Paid in'], ['cash.out','Paid out']]) {
+        await evaluate(`var movement=[...document.querySelectorAll('main form')].find(f=>f.querySelector('button')?.textContent===${JSON.stringify(label)});movement.closest('details').open=true;movement.id='test-movement'`);
+        await fill('#test-movement [name=amount]', '10'); await fill('#test-movement [name=reason]', 'Float exchange');
+        await loseConfirmation('/shop/sales/drawer/'+kind); await submit('#test-movement');
+        await recoverMoney('/shop/sales','[name=product_id_query]');
+    }
     await fill('[name=product_id_query]','POS-12345');
     await waitFor('document.querySelector("[name=product_id] option:nth-child(2)")?.textContent.includes("Counter coffee")');
     await select('[name=product_id]',await evaluate('document.querySelector("[name=product_id] option:nth-child(2)").value'));
@@ -259,7 +284,8 @@ try {
     await waitFor('document.body.innerText.includes("Till closed") && !document.querySelector("[name=product_id_query]")');
     await navigate('/shop/expenses','[name=title]');
     await fill('[name=title]','Synthetic paper bags'); await fill('form:has([name=title]) [name=reason]','Counter supplies');
-    await fill('form:has([name=title]) [name=amount]','15.25'); await submit('form:has([name=title])');
+    await fill('form:has([name=title]) [name=amount]','15.25'); await loseConfirmation('/shop/expenses'); await submit('form:has([name=title])');
+    await recoverMoney('/shop/expenses','[name=title]');
     await waitFor('document.body.innerText.includes("Synthetic paper bags")');
     await evaluate("document.querySelector('main article details').open=true");
     await fill('article [name=reason]','Duplicate expense'); await submit('article form');

@@ -1,3 +1,4 @@
+import MoneyRecovery from '../../../Components/MoneyRecovery';
 import { Link, router } from '@inertiajs/react';
 import { useState, useRef, useEffect } from 'react';
 import AccountLayout from '../../../Components/AccountLayout';
@@ -73,7 +74,7 @@ export default function Index(props) {
     const { t } = useTranslation();
     const { tills, session, drawers, sales } = props;
     const path='/shop/sales/drawer/';
-    return <AccountLayout title="retail.sales" wide><div className="space-y-5">
+    return <AccountLayout title="retail.sales" wide><MoneyRecovery key={props.scopeKey} scope={props.scopeKey} area="drawer"><div className="space-y-5">
         <p role="status">{t(props.expired ? 'retail.expired' : !props.canSell ? 'retail.history' : session ? 'retail.opened' : 'retail.closed')}</p>
         {!props.canInventory && !props.expired && <p>{t('retail.plan_stock')}</p>}
         {props.canManage && <details open={!tills.length && !session}><summary className="py-3">{t('retail.configure')}</summary>
@@ -82,11 +83,11 @@ export default function Index(props) {
         {session && props.canSell && <Checkout key={session} {...props} />}
         {drawers?.data.map(s=><details key={s.id}><summary className="py-3 font-semibold">{t('retail.till')} #{s.till_id} · {t(s.closed_at?'retail.closed':'retail.opened')} · {s.balance} ETB</summary>
             <Link className={quietClass} href={path+s.id}>{t('retail.drawer_entries')}</Link>
-            {!s.closed_at && props.canMove && ['cash.in','cash.out'].map(kind=><ActionForm key={kind} path={path+kind} fixed={{session:s.id}} label={kind==='cash.in'?'retail.in':'retail.out'}><Field label="retail.amount" name="amount" required inputMode="decimal" /><Field label="retail.reason" name="reason" required /></ActionForm>)}
+            {!s.closed_at && props.canMove && ['cash.in','cash.out'].map(kind=><ActionForm recoverable key={kind} path={path+kind} fixed={{session:s.id}} label={kind==='cash.in'?'retail.in':'retail.out'}><Field label="retail.amount" name="amount" required inputMode="decimal" /><Field label="retail.reason" name="reason" required /></ActionForm>)}
             {!s.closed_at && props.canClose && <ActionForm path={path+'cash.close'} fixed={{session:s.id}} label="retail.close"><Field label="retail.counted" name="amount" required inputMode="decimal"/></ActionForm>}
             {s.closed_at && <p>{t('retail.variance')} · {money(s.variance_minor)} ETB</p>}
             {s.closed_at && !s.reviewed_at && props.canReview && <ActionForm path={path+'cash.review'} label="retail.review" fixed={{session:s.id}} />}
         </details>)}<Pager page={drawers}/>
         {sales && <section><h2 className="font-semibold">{t('retail.history')}</h2>{sales.data.map(s=><p key={s.id}><Link className={quietClass} href={'/shop/sales/'+s.id}>{s.reference_no} · {money(s.total_minor)} ETB</Link></p>)}<Pager page={sales}/></section>}
-    </div></AccountLayout>;
+    </div></MoneyRecovery></AccountLayout>;
 }

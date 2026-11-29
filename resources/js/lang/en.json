@@ -477,6 +477,11 @@
         "no_photo": "No photo yet. You can preview the listing without one."
     },
     "retail": {
+        "money_recorded": "Recorded. Do not repeat the cash movement. Record",
+        "money_uncertain": "Confirmation is pending. Check this submission before making another entry.",
+        "check_submission": "Check submission status",
+        "report_cutoff": "Includes postings through",
+        "back_report": "Back to this report",
         "sales": "Sales",
         "cash_limit": "The drawer cannot fund this amount. Check the balance.",
         "duplicate": "This name already exists.",

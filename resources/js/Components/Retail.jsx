@@ -1,4 +1,5 @@
 import { Link, router } from '@inertiajs/react';
+import { useMoneyRecovery } from './MoneyRecovery';
 import { useRef, useState } from 'react';
 import { useTranslation } from '../hooks/useTranslation';
 import { buttonClass, quietClass, inputClass } from './Catalog';
@@ -21,9 +22,10 @@ export function Pager({ page }) {
     const { t } = useTranslation();
     return <nav className="flex flex-wrap gap-4">{page?.prev_page_url && <Link className={quietClass} href={page.prev_page_url}>{t('catalogui.previous')}</Link>}{page?.next_page_url && <Link className={quietClass} href={page.next_page_url}>{t('catalogui.next')}</Link>}</nav>;
 }
-export function ActionForm({ path, label, children, fixed = {}, method = 'POST', after, className = '' }) {
+export function ActionForm({ path, label, children, fixed = {}, method = 'POST', after, className = '', recoverable = false }) {
     const { t } = useTranslation();
     const [error,setError] = useState(''), [busy,setBusy] = useState(false);
+    const recovery = useMoneyRecovery();
     const key = useRef(null), running = useRef(false), message = useRef(null);
     async function submit(event) {
         event.preventDefault();
@@ -33,6 +35,10 @@ export function ActionForm({ path, label, children, fixed = {}, method = 'POST',
         key.current ??= crypto.randomUUID();
         setBusy(true); setError('');
         try {
+            if (recoverable) {
+                if (await recovery.submit(path, { ...data, ...fixed }, label)) form.reset();
+                return;
+            }
             const result = await send(path, { ...data, ...fixed, operation_key: key.current }, method);
             key.current = null; form.reset();
             if (after) after(result); else router.reload();
@@ -43,7 +49,7 @@ export function ActionForm({ path, label, children, fixed = {}, method = 'POST',
     }
     return <form className={'space-y-3 rounded-xl border border-stone-200 p-4 ' + className} onSubmit={submit}>
         {children}{error && <p tabIndex={-1} ref={message} role="alert">{t(error)}</p>}
-        <button disabled={busy} className={buttonClass}>{t(busy ? 'authui.working' : label)}</button>
+        <button disabled={busy || (recoverable && recovery.blocked)} className={buttonClass}>{t(busy ? 'authui.working' : label)}</button>
     </form>;
 }
 export function Field({ label, ...props }) {
