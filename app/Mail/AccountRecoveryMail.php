@@ -12,11 +12,15 @@ class AccountRecoveryMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: ($this->purpose === 'invite' ? 'Invitation / ግብዣ / Affeerraa — ' : '').'EthioNext Shop — Password recovery / የይለፍ ቃል መመለሻ / Jecha icciitii deebisuu');
+        $purpose = $this->purpose === 'invite' ? 'Shop invitation / ግብዣ / Affeerraa' : 'Password recovery / የይለፍ ቃል መመለሻ / Jecha icciitii deebisuu';
+
+        return new Envelope(subject: $purpose.' — '.config('app.name'));
     }
 
     public function content(): Content
     {
-        return new Content(view: $this->purpose === 'invite' ? 'mail.account-invitation' : 'mail.account-recovery');
+        $view = $this->purpose === 'invite' ? 'mail.account-invitation' : 'mail.account-recovery';
+
+        return new Content(view: $view, text: $view.'-text');
     }
 }

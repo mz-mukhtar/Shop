@@ -170,6 +170,7 @@
         "language": "Choose language"
     },
     "authui": {
+        "delivery_failed": "We could not send the code. Check again after a minute or contact your shop administrator.",
         "login": "Sign in",
         "logout": "Sign out",
         "account": "Your account",

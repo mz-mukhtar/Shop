@@ -180,7 +180,11 @@ class AccountRecoveryTest extends TestCase
         $this->assertSame(5, $mail->ttlMinutes);
         $this->assertStringStartsWith('https://shops.example.test/reset-password#', $mail->resetUrl);
         $this->assertNull(parse_url($mail->resetUrl, PHP_URL_QUERY));
-        $this->assertStringContainsString('EthioNext Shop', $mail->render());
+        config(['app.name' => 'ሸገር Market']);
+        $mail->assertSeeInHtml('ሸገር Market');
+        $mail->assertSeeInText('ሸገር Market');
+        $mail->assertSeeInText($mail->resetUrl, false);
+        $this->assertStringContainsString('ሸገር Market', $mail->envelope()->subject);
         $this->travel(5)->minutes();
         $this->assertFalse(app(AccountLinks::class)->consumeReset($user->email, $token, 'Changed-Password-123'));
     }

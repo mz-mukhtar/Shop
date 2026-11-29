@@ -41,3 +41,8 @@ Thumbs.db
 /tests/browser/artifacts/
 /tests/browser/profiles/
 __pycache__/
+
+/.shop-settings.json
+/storage/app/setup-secret
+/storage/app/setup-progress.json
+/storage/app/setup.lock

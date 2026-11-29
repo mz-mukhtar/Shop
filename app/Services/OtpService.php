@@ -65,6 +65,14 @@ class OtpService
         return ['ok' => true, 'message' => 'If the account is eligible, a verification email will be sent.'];
     }
 
+    public function sendToAccount(User $user): bool
+    {
+        $this->generate($user->email, OtpPurpose::VerifyEmail, $user);
+
+        return OtpCode::query()->where('user_id', $user->id)->where('purpose', OtpPurpose::VerifyEmail->value)
+            ->whereNull('invalidated_at')->latest('id')->value('delivery_status') !== 'failed';
+    }
+
     public function verify(string $target, string $submittedCode, OtpPurpose $purpose = OtpPurpose::VerifyEmail, ?User $user = null): bool
     {
         $target = $this->target($target, $purpose);

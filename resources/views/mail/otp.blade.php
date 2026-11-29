@@ -24,9 +24,7 @@
                     <span lang="am">ይህ ኮድ ከ{{ $expiresInMinutes }} ደቂቃ በኋላ ጊዜው ያልፋል፣ ለአንድ ጊዜ ብቻ ያገለግላል።</span>
                     <span lang="om">Koodiin kun daqiiqaa {{ $expiresInMinutes }} booda yeroon isaa darba; yeroo tokko qofa tajaajila.</span>
                 </p>
-                <p style="font-size:13px;color:#6b7280;margin:0 0 24px;">
-                    Requested for: {{ $otpCode->target_email_or_phone }}
-                </p>
+
 
                 <p style="font-size:12px;color:#9ca3af;margin:0;">
                     If you did not request this, you can safely ignore this message.

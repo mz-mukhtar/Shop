@@ -47,6 +47,7 @@ export default function ReceiptLookup({ endpoint, name, label, value, selected, 
                 <option value="">{t('inventory.select')}</option>
                 {choices.map(item => <option key={item.id} value={item.id}>{item.name}{item.sku && ' · ' + item.sku}</option>)}
             </select></label>
+        {error && <p className="text-sm text-red-800">{t(error)}</p>}
         {selected?.archived_at && <p className="text-sm text-amber-900">{t('inventory.replace_archived')}</p>}
         <div role="status" className="text-sm">{result.loading ? t('authui.working') : result.failed ? t('inventory.lookup_error') : !result.items.length && t('catalogui.empty')}</div>
         <div className="flex gap-2">

@@ -62,7 +62,7 @@ function Checkout({ session, scopeKey, canOverride, canBelow, canCustomers }) {
                 <ReceiptLookup endpoint={location.origin+'/shop/customers/lookup'} name="customer_id" label="retail.customer" selected={draft.customer} value={draft.customer?.id || ''} onSelect={customer=>{setDraft({...draft,customer});setQuote(null)}}/>
             </details>}
         </fieldset>
-        {quote && <section className="rounded-xl bg-emerald-50 p-4"><h2 className="text-xl font-semibold">{t('retail.due')} · {quote.total} ETB</h2>
+        {quote && <section className="checkout-quote"><h2 className="text-xl font-semibold">{t('retail.due')} · {quote.total} ETB</h2>
             {quote.lines.map((row,i)=><p key={i}>{row.name} · {row.quantity} {row.unit} × {row.price} = {row.total}</p>)}
             <p>{t('retail.tax')} · {quote.tax} ETB</p><Field label="retail.tender" name="tender" id="cash-tender" className={inputClass+' scroll-mt-20'} inputMode="decimal" disabled={busy || !!draft.pending} value={draft.tender} onChange={e=>setDraft({...draft,tender:e.target.value})} /></section>}
         {error && <p ref={alert} role="alert" tabIndex={-1}>{t(error)}</p>}

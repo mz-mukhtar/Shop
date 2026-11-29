@@ -55,7 +55,9 @@ class AccountController extends Controller
 
     public function send(Request $request, OtpService $otp): RedirectResponse
     {
-        $otp->generate($request->user()->email, OtpPurpose::VerifyEmail, $request->user());
+        if (! $otp->sendToAccount($request->user())) {
+            return redirect()->route('verification.notice')->withErrors(['code' => 'authui.delivery_failed']);
+        }
 
         return redirect()->route('verification.notice')->with('status', 'authui.verification_sent');
     }

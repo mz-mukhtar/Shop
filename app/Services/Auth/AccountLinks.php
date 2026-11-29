@@ -202,7 +202,11 @@ class AccountLinks
                 if (in_array($transport, ['smtp', 'sendmail', 'ses', 'postmark', 'resend'], true)
                     || ($transport === 'array' && app()->environment('testing'))) {
                     $route = $purpose === 'invite' ? 'invitation.show' : 'password.reset';
-                    $url = rtrim((string) config('app.url'), '/').route($route, absolute: false).'#'.http_build_query(['token' => $token, 'email' => $email]);
+                    $origin = rtrim((string) config('app.url'), '/');
+                    if (app()->environment('production') && parse_url($origin, PHP_URL_SCHEME) !== 'https') {
+                        throw new LogicException('Configure the canonical HTTPS site origin.');
+                    }
+                    $url = $origin.route($route, absolute: false).'#'.http_build_query(['token' => $token, 'email' => $email]);
                     Mail::to($email)->send(new AccountRecoveryMail($url, $ttl, $purpose));
                     $status = 'sent';
                 }

@@ -4,6 +4,8 @@ Phase 0 deploys one restricted Laravel application on a dedicated subdomain. Bui
 
 **Host acceptance is pending.** No authorized cPanel hostname, account, database or SMTP provider was available. Local evidence is in the [verification baseline](../development/TESTING.md). Record the date, release commit and redacted evidence beside each host check. Use **Verified** only after the actual host passes, **Blocked** when a proven provider limitation prevents the check, or **Pending host access** until then.
 
+For a fresh packaged installation, follow the [File Manager and browser setup guide](WEB_INSTALLER.md). The CLI sequence below remains available for existing installations and upgrades. Back up the web installer’s private `.shop-settings.json` alongside `.env`.
+
 ## Compatibility matrix
 
 | Area | Requirement | Actual host evidence to record | Status |
@@ -15,7 +17,7 @@ Phase 0 deploys one restricted Laravel application on a dedicated subdomain. Bui
 | Media | ImageMagick, PNG/JPEG/WebP, private writes, limited coder/resources, authorized reads and PHP web process execution. | Web upload/render and rejection evidence, ImageMagick path/version, policy and private path checks. No host evidence supplied. | **Pending host access** |
 | HTTPS and app config | Valid TLS, separate credentials and stable key, HTTPS app URL, debug disabled and secure host-scoped cookies. | TLS chain, HTTP redirect/denial, cookie attributes, `/up`, assets, authenticated pages and access restriction. No host evidence supplied. | **Pending host access** |
 | Mail | Authenticated SMTP with TLS, permitted sender and HTTPS links. | Arrival and completion of invitation, verification and password reset in controlled inboxes. Local SMTP sink evidence is separate. No provider evidence supplied. | **Pending host access** |
-| CLI and scheduling | Trusted Terminal, SSH or provider CLI for migration and interactive bootstrap. No worker or cron needed for Phase 0. | Verified channel, absolute PHP and Artisan paths and execution as the intended app operator. No host evidence supplied. | **Pending host access** |
+| CLI and scheduling | Fresh browser setup under Directory Privacy, or trusted Terminal/SSH or provider CLI. Upgrades require an authorized CLI path. No worker or cron needed for Phase 0. | Verified channel, absolute PHP and Artisan paths and execution as the intended app operator. No host evidence supplied. | **Pending host access** |
 | Recovery | Consistent database/media backup and protected configuration/key restore to a separate target. | Restore evidence covering fresh sign-in, private image and a representative inventory reconciliation. No host evidence supplied. | **Pending host access** |
 
 ## 1. Build and inspect the release

@@ -1,6 +1,8 @@
 """Loopback SMTP capture for synthetic browser fixtures; never a mail relay."""
 
 import asyncio
+import base64
+import ssl
 import email
 import email.policy
 import html
@@ -15,6 +17,7 @@ root = Path(sys.argv[1]).resolve()
 if not re.fullmatch(r"/tmp/ethionext-phase3-[a-zA-Z0-9_]+", str(root)) or not root.is_dir():
     raise RuntimeError("A disposable browser runtime is required.")
 os.umask(0o077)
+tls = "--tls" in sys.argv[2:]
 messages = []
 (root / "smtp-messages.json").write_text("[]")
 
@@ -23,11 +26,21 @@ async def client(reader, writer):
     writer.write(b"220 test.local ESMTP\r\n")
     await writer.drain()
     target = ""
+    authorized = not tls
     try:
         while line := await reader.readline():
             command = line.decode(errors="replace").strip()
             if command.upper().startswith("EHLO"):
-                reply = b"250-test.local\r\n250 8BITMIME\r\n"
+                reply = b"250-test.local\r\n" + (b"250-AUTH PLAIN\r\n" if tls else b"") + b"250 8BITMIME\r\n"
+            elif tls and command.upper().startswith("AUTH PLAIN "):
+                try:
+                    identity, user, password = base64.b64decode(command.split()[2]).decode().split("\0")
+                    authorized = user == "operator" and password == (root / "smtp-password").read_text()
+                except (ValueError, UnicodeError):
+                    authorized = False
+                reply = b"235 Authenticated\r\n" if authorized else b"535 Authentication failed\r\n"
+            elif not authorized:
+                reply = b"530 Authentication required\r\n"
             elif command.upper().startswith("RCPT TO:"):
                 target = command.split(":", 1)[1].strip().strip("<>")
                 reply = b"250 OK\r\n"
@@ -42,7 +55,9 @@ async def client(reader, writer):
                     part.get_content() for part in message.walk()
                     if part.get_content_type() in ["text/plain", "text/html"]
                 ))
-                item = {"to": target}
+                types = {part.get_content_type() for part in message.walk()}
+                item = {"to": target, "html": "text/html" in types, "plain": "text/plain" in types,
+                        "unicode": "የ" in text, "subject": str(message["Subject"])}
                 code = re.search(r">\s*([0-9]{6})\s*<", text)
                 link = re.search(r'https?://[^\s"<>]+/(?:reset-password|invitation)#[^\s"<>]+', text)
                 if code:
@@ -67,7 +82,11 @@ async def client(reader, writer):
 
 
 async def main():
-    server = await asyncio.start_server(client, "127.0.0.1", 0, limit=10000000)
+    context = None
+    if tls:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(root / "cert.pem", root / "key.pem")
+    server = await asyncio.start_server(client, "127.0.0.1", 0, limit=10000000, ssl=context)
     (root / "smtp-port").write_text(str(server.sockets[0].getsockname()[1]))
     async with server:
         await server.serve_forever()

@@ -170,6 +170,7 @@
         "language": "Afaan filadhu"
     },
     "authui": {
+        "delivery_failed": "Koodii erguun hin danda’amne. Daqiiqaa tokko booda irra deebi’aa ykn bulchaa suuqii qunnamaa.",
         "login": "Seeni",
         "logout": "Ba’i",
         "account": "Herrega keessan",

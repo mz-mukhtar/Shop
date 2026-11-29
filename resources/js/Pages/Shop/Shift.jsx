@@ -5,8 +5,8 @@ import { useTranslation } from '../../hooks/useTranslation';
 
 export default function Shift({open,canOpen,freeTill,canClose,canSell,expired,history,retained,receipts}) {
     const {t}=useTranslation();
-    return <AccountLayout title="work.shift" wide><section className="task-tile space-y-3">
-        <h2 className="text-xl font-semibold">{t(open?'retail.opened':'retail.closed')}</h2>
+    return <AccountLayout title="work.shift" wide><section className="shift-status space-y-3">
+        <h2 className="text-2xl font-semibold">{t(open?'retail.opened':'retail.closed')}</h2>
         {expired && <p>{t('owner.read_only')}</p>}
         {!open && canOpen && !freeTill && <p>{t('work.no_till')}</p>}
         {retained!==null && <p>{t('retail.retained')} · {money(retained)} ETB</p>}

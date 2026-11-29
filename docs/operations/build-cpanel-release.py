@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
+import zipfile
 
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -17,6 +19,7 @@ RUNTIME_PATHS = (
     "app",
     "artisan",
     "bootstrap/app.php",
+    "bootstrap/install.php",
     "bootstrap/providers.php",
     "bootstrap/cache/.gitignore",
     "composer.json",
@@ -30,6 +33,8 @@ RUNTIME_PATHS = (
     "public/index.php",
     "public/robots.txt",
     "resources/views",
+    "resources/fonts/noto-sans-ethiopic-OFL.txt",
+    "resources/fonts/OFL.txt",
     "routes",
 )
 
@@ -53,7 +58,7 @@ def verify_release(release):
         relative = path.relative_to(release)
         if path.is_symlink() or any(part in {".git", ".github", "node_modules"} for part in relative.parts):
             raise RuntimeError(f"Unexpected release entry: {relative}")
-        if path.name.startswith((".env", "storage.sqlite")) or path.name in {"auth.json", "hot", "DemoShopSeeder.php"}:
+        if path.name.startswith((".env", "storage.sqlite")) or path.name in {"auth.json", "hot", "DemoShopSeeder.php", ".shop-settings.json", "setup-secret", "setup-progress.json"}:
             raise RuntimeError(f"Local or development artifact in release: {relative}")
         if path.suffix.lower() in {".log", ".sqlite", ".sqlite3", ".db", ".sql", ".zip", ".tgz"}:
             raise RuntimeError(f"Log, data file or archive in release: {relative}")
@@ -96,13 +101,29 @@ def write_archive(release, archive, source_timestamp):
                 bundle.add(release, arcname="ethionext-shop", filter=normalize)
 
 
+def write_zip(release, archive, timestamp):
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for path in sorted(release.rglob("*")):
+            name = "ethionext-shop/" + path.relative_to(release).as_posix()
+            entry = zipfile.ZipInfo(name + ("/" if path.is_dir() else ""), time.gmtime(timestamp)[:6])
+            entry.create_system = 3
+            entry.external_attr = path.stat().st_mode << 16
+            if path.is_dir():
+                bundle.writestr(entry, b"")
+            else:
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                with path.open("rb") as source, bundle.open(entry, "w") as target:
+                    shutil.copyfileobj(source, target)
+
+
 def build(source_commit, output_dir, php, composer):
     revision = git_output("rev-parse", "--verify", "--end-of-options", f"{source_commit}^{{commit}}")
     timestamp = int(git_output("show", "-s", "--format=%ct", revision))
     archive = output_dir / f"ethionext-shop-{revision[:12]}-cpanel.tar.gz"
     checksum = archive.with_suffix(archive.suffix + ".sha256")
     output_dir.mkdir(parents=True, exist_ok=True)
-    if archive.exists() or checksum.exists():
+    upload = output_dir / f"ethionext-shop-{revision[:12]}-cpanel.zip"
+    if any(path.exists() for path in (archive, checksum, upload, upload.with_suffix(".zip.sha256"))):
         raise RuntimeError("The release output already exists. Choose an empty output directory.")
 
     with tempfile.TemporaryDirectory(prefix="ethionext-cpanel-build-") as directory:
@@ -154,21 +175,28 @@ def build(source_commit, output_dir, php, composer):
         verify_release(release)
 
         with tempfile.TemporaryDirectory(prefix=".cpanel-publish-", dir=output_dir) as publishing:
-            staged_archive, staged_checksum = Path(publishing) / archive.name, Path(publishing) / checksum.name
-            write_archive(release, staged_archive, timestamp)
-            with staged_archive.open("rb") as stream:
-                digest = hashlib.file_digest(stream, "sha256").hexdigest()
-            staged_checksum.write_text(f"{digest}  {archive.name}\n")
-            os.link(staged_archive, archive)
+            staging = Path(publishing)
+            write_archive(release, staging / archive.name, timestamp)
+            write_zip(release, staging / upload.name, timestamp)
+            for path in (archive, upload):
+                with (staging / path.name).open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                (staging / (path.name + ".sha256")).write_text(f"{digest}  {path.name}\n")
+            linked = []
             try:
-                os.link(staged_checksum, checksum)
+                for staged in sorted(staging.iterdir()):
+                    target = output_dir / staged.name
+                    os.link(staged, target)
+                    linked.append(target)
             except OSError:
-                archive.unlink()
+                for path in linked:
+                    path.unlink()
                 raise
 
     print(f"Source commit: {revision}")
-    print(f"Release archive: {archive}")
-    print(f"SHA-256: {digest}")
+    for path in (archive, upload):
+        print((output_dir / (path.name + ".sha256")).read_text().strip())
+
 
 
 if __name__ == "__main__":

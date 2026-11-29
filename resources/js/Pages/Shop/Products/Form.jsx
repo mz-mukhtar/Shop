@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import AccountLayout from '../../../Components/AccountLayout';
 import { Input, buttonClass, quietClass } from '../../../Components/Catalog';
 import { useTranslation } from '../../../hooks/useTranslation';
@@ -19,15 +19,16 @@ export default function ProductForm({ product, categories, action, indexUrl }) {
     function submit(event) {
         event.preventDefault();
         if (form.processing) return;
-        form[product ? 'patch' : 'post'](action, {
-            onError(errors) {
-                if (Object.keys(errors).some(key => ['description', 'category_id', 'barcode', 'specifications'].includes(key.split('.')[0]))) {
-                    optional.current.open = true;
-                }
-                requestAnimationFrame(() => (element.current?.querySelector('[aria-invalid=true]') || summary.current)?.focus());
-            },
-        });
+        form[product ? 'patch' : 'post'](action);
     }
+    useLayoutEffect(() => {
+        const fields = Object.keys(form.errors);
+        if (!fields.length || fields.includes('operation')) return;
+        if (fields.some(key => ['description', 'category_id', 'barcode', 'specifications'].includes(key.split('.')[0]))) {
+            optional.current.open = true;
+        }
+        (element.current?.querySelector('[aria-invalid=true]') || summary.current)?.focus();
+    }, [form.errors]);
     function specification(index, key, value) {
         form.setData('specifications', form.data.specifications.map((row, i) => i === index ? { ...row, [key]: value } : row));
     }

@@ -105,7 +105,7 @@ export default function AccountLayout({ title, children, wide = false }) {
             </main>
         </div>;
     }
-    return <div className="min-h-screen bg-stone-50 text-stone-900">
+    return <div className="account-shell min-h-screen bg-stone-50 text-stone-900">
         <Head title={t(title)} />
         <header className="border-b border-stone-200 bg-white"><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-5">
             <Link href={accountRoutes.home} className="text-xl font-semibold text-emerald-950">EthioNext Shop</Link>

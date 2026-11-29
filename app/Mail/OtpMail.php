@@ -29,6 +29,7 @@ class OtpMail extends Mailable
     {
         return new Content(
             view: 'mail.otp',
+            text: 'mail.otp-text',
             with: [
                 'otpCode' => $this->otpCode,
                 'plainCode' => $this->plainCode,

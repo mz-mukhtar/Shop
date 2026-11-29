@@ -8,6 +8,7 @@ use App\Http\Middleware\ResolveTenantContext;
 use App\Support\BusinessErrorRedirect;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-return Application::configure(basePath: dirname(__DIR__))
+$application = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -75,3 +76,12 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();
+
+$application->afterBootstrapping(LoadConfiguration::class, function (Application $app): void {
+    $settings = $app->basePath('.shop-settings.json');
+    if (is_file($settings)) {
+        $app['config']->set(json_decode(file_get_contents($settings), true, flags: JSON_THROW_ON_ERROR));
+    }
+});
+
+return $application;
