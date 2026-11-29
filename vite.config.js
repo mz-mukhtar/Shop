@@ -18,6 +18,10 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    build: {
+        license: { fileName: 'third-party-licenses.md' },
+        rolldownOptions: { output: { comments: { legal: true } } },
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

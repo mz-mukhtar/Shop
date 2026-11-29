@@ -71,6 +71,18 @@ class CatalogController extends Controller
         return Inertia::render('Shop/Products/Show', ['product' => $payload->product($product, true), 'listing' => $this->listing($product), 'permissions' => $this->permissions(), 'mediaAvailable' => $media->available(), 'indexUrl' => route('shop.products.index')]);
     }
 
+    public function label(Product $product, PublicDirectoryQuery $directory): Response
+    {
+        Gate::authorize('view', $product);
+        Gate::authorize('update', $product);
+        Gate::authorize('catalog.publish', $product);
+        abort_unless($directory->visibleProduct($product->id)->where('tenant_id', $product->tenant_id)->exists(), 404);
+        $url = $directory->canonicalUrl($product);
+        abort_unless($url, 409, 'directory.origin');
+
+        return Inertia::render('Shop/Products/Label', ['name' => $product->name, 'url' => $url, 'back' => route('shop.products.show', $product)]);
+    }
+
     public function preview(Product $product, CatalogPayload $payload): Response
     {
         Gate::authorize('view', $product);
@@ -92,7 +104,13 @@ class CatalogController extends Controller
         $blocker = app(PublicDirectoryQuery::class)->shopBlocker($product->tenant);
         $canPreview = Gate::allows('update', $product) && Gate::allows('view', $product);
 
+        $shareable = $canPreview && Gate::allows('catalog.publish', $product) && ! $product->archived_at && $product->is_published_publicly && ! $blocker;
+        $url = $shareable ? app(PublicDirectoryQuery::class)->canonicalUrl($product) : null;
+
         return [
+            'publicUrl' => $url,
+            'labelUrl' => $url ? route('shop.products.label', $product) : null,
+            'needsOrigin' => $shareable && ! $url,
             'published' => (bool) $product->is_published_publicly,
             'archived' => $product->archived_at !== null,
             'blocker' => $blocker,

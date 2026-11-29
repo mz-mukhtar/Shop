@@ -171,3 +171,11 @@ tar -xzf "$PRIVATE_BACKUP/private-media.tgz" -C "$RESTORE_APP/storage/app"
 In a fresh browser context, sign in as a controlled owner, read a restored private product image and compare representative receipt, batch and stock movement quantities and values against the source. Verify recoverable encrypted data with the restored key. Record evidence and elapsed time. For real-data incident recovery, handle session and account-link revocation as explicit operational decisions.
 
 Keep access gated if a deploy or smoke check fails. Recover matching code and assets together. For schema or data failure use an approved forward repair or verified whole-environment restore. Preserve original rows, conversion audits and P-04 arithmetic. [Migration recovery](DATABASE_MIGRATIONS.md) · [Legacy cutover](LEGACY_INVENTORY_CUTOVER.md)
+
+## Public catalogs and shelf labels
+
+Apply the additive `publish_working_hours` and `public_shop_contacts` migrations using the private CLI procedure above. A publisher must confirm the current business phone and email in shop settings before they appear. Editing either contact requires renewed confirmation. This records the shop’s attestation, without an SMS or inbox challenge. Existing hours remain private until an authorized publisher selects the new option in shop settings. Product links use the existing immutable shop and product IDs already exposed by the directory. Renaming products and shops preserves existing labels.
+
+Before printing, confirm that `APP_URL` is the correct HTTPS origin for this particular deployment. Rebuild the configuration cache after changing it. Open a published product from an anonymous phone, check the displayed shop, price and unit, print a test label, and compare its decoded destination with the intended hostname. Keep preproduction labels with test fixtures. Print operational shelf labels only after the public production domain is verified and authorized. QR encoding happens inside the compiled app.
+
+Public availability retains the existing status-only rule, including legacy availability. P-03 acceptance is required to switch unresolved legacy stock to “Ask the shop”. P-08 remains open. The interface offers the three existing languages and displays the shop’s own catalog text as entered.

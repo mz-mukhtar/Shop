@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -76,7 +77,7 @@ async function screen(name) {
     screens.push(name);
 }
 // A fresh incognito target renders the directory without the owner's cookies.
-async function customerSees(name) {
+async function customerSees(name, destination = url, price = null) {
     const version = await (await fetch(`${endpoint}/json/version`)).json();
     const browser = new WebSocket(version.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => { browser.onopen = resolve; browser.onerror = reject; });
@@ -97,11 +98,12 @@ async function customerSees(name) {
     }
     try {
         const { browserContextId } = await command('Target.createBrowserContext', { disposeOnDetach: true });
-        const { targetId } = await command('Target.createTarget', { url, browserContextId });
+        const { targetId } = await command('Target.createTarget', { url: destination, browserContextId });
         const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
+        await command('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true }, sessionId);
         for (let i = 0; i < 80; i++) {
             const { result } = await command('Runtime.evaluate', {
-                expression: `document.querySelector('#directory') && [...document.querySelectorAll('#directory h4')].some(el => el.textContent === ${JSON.stringify(name)})`,
+                expression: price ? `document.querySelector('main h1') && document.querySelector('main h1').textContent === ${JSON.stringify(name)} && document.body.innerText.includes(${JSON.stringify(price)}) && !!document.querySelector('main a[href^="tel:"], main a[href^="mailto:"]') && document.documentElement.scrollWidth <= 360` : `document.querySelector('#directory') && [...document.querySelectorAll('#directory h4')].some(el => el.textContent === ${JSON.stringify(name)})`,
                 returnByValue: true,
             }, sessionId);
             if (result.type === 'boolean') return result.value;
@@ -165,6 +167,21 @@ try {
     await publication('Publish', 'Published to the directory');
     await screen('Published');
     assert.equal(await customerSees('Browser Catalog Product'), true);
+    let printedUrl;
+    if (process.env.ETHIONEXT_LABEL_ORIGIN) {
+        await click('main a[href$="/label"]');
+        await waitFor('document.querySelector("article svg")');
+        const fallback = await evaluate('document.querySelector("article p").textContent');
+        assert.equal(new URL(fallback).origin, process.env.ETHIONEXT_LABEL_ORIGIN);
+        const pdf = await send('Page.printToPDF', { printBackground: true, displayHeaderFooter: false, paperWidth: 3.5, paperHeight: 5, marginTop: 0.1, marginBottom: 0.1, marginLeft: 0.1, marginRight: 0.1 });
+        const prefix = root + '/screenshots/shelf-label';
+        await writeFile(prefix + '.pdf', Buffer.from(pdf.data, 'base64'));
+        execFileSync('pdftoppm', ['-r', '200', '-png', prefix + '.pdf', prefix]);
+        printedUrl = execFileSync('zbarimg', ['--quiet', '--raw', prefix + '-1.png'], { encoding: 'utf8' }).trim();
+        assert.equal(printedUrl, fallback);
+        assert.ok(await customerSees('Browser Catalog Product', printedUrl, '89.25'));
+        await navigate(productPath, '[name=image]');
+    }
     async function toggleShopListing() {
         await navigate('/shop/settings', '[name=is_public_in_directory]');
         await click('[name=is_public_in_directory]'); await submit('main form');
@@ -187,8 +204,9 @@ try {
     await navigate('/shop/suppliers', 'main h1'); await screen('Suppliers');
     await click('main section > button'); await waitFor('document.querySelector("dialog[open] [name=name]")');
     await fill('dialog[open] [name=name]', 'Browser Supplier'); await fill('dialog[open] [name=email]', 'supplier-ui@example.test'); await submit('dialog[open] form'); await waitFor('!document.querySelector("dialog[open]") && document.body.innerText.includes("Browser Supplier")');
-    await navigate(`${productPath}/edit`, '[name=sku]'); await screen('Edit product'); await fill('[name=name]', 'Browser Catalog Product Updated'); await submit(); await waitFor('!document.querySelector("[name=sku]") && document.body.innerText.includes("Browser Catalog Product Updated")');
+    await navigate(`${productPath}/edit`, '[name=sku]'); await screen('Edit product'); await fill('[name=name]', 'Browser Catalog Product Updated'); await fill('[name=selling_price]', '93.75'); await submit(); await waitFor('!document.querySelector("[name=sku]") && document.body.innerText.includes("Browser Catalog Product Updated")');
     assert.equal(await customerSees('Browser Catalog Product Updated'), true);
+    if (printedUrl) assert.ok(await customerSees('Browser Catalog Product Updated', printedUrl, '93.75'));
     await navigate('/shop/products', 'table'); await screen('Product list'); await fill('[name=search]', 'BROWSER-SKU'); await submit(); await waitFor('location.search.includes("search=BROWSER-SKU")'); assert.equal(await evaluate('document.querySelectorAll("tbody tr").length'), 1);
     await navigate('/shop/catalog-imports', '[name=file]'); await screen('CSV import');
     await writeFile(`${root}/catalog-ui.csv`, 'sku,barcode,category_slug,name,description,unit,selling_price\nBROWSER-CSV,,,Browser CSV Product,Metadata only,pcs,12.34\n');
@@ -208,7 +226,7 @@ try {
     await mkdir(`${root}/screenshots`, { recursive: true });
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
     await writeFile(`${root}/screenshots/catalog-cashier.png`, Buffer.from(shot.data, 'base64'));
-    console.log(JSON.stringify({ screens, widths: [360, 768, 1440], languages: ['en', 'am', 'om'], mobileDrawer: 'focus and Escape verified', catalog: 'verified owner opened a new shop, corrected price and barcode, uploaded a photo, previewed, published, edited, archived and restored', anonymousDirectory: 'draft hidden, published visible, hidden shop absent, unpublished absent, archived absent', media: 'uploaded, decoded and rendered', csv: 'previewed and committed', tenantDenial: 404, cashierRestrictions: 403, javascriptExceptions: exceptions }, null, 2));
+    console.log(JSON.stringify({ screens, printedLabel: printedUrl ? 'PDF decoded and same HTTPS URL opened anonymously before and after rename and price change' : 'optional print tools not selected', widths: [360, 768, 1440], languages: ['en', 'am', 'om'], mobileDrawer: 'focus and Escape verified', catalog: 'verified owner opened a new shop, corrected price and barcode, uploaded a photo, previewed, published, edited, archived and restored', anonymousDirectory: 'draft hidden, published visible, hidden shop absent, unpublished absent, archived absent', media: 'uploaded, decoded and rendered', csv: 'previewed and committed', tenantDenial: 404, cashierRestrictions: 403, javascriptExceptions: exceptions }, null, 2));
 } catch (error) {
     console.error(JSON.stringify({ failed: error.message, exceptions, alerts: await evaluate('Array.from(document.querySelectorAll("[role=alert]")).map(e=>e.innerText)') }));
     throw error;

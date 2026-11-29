@@ -44,10 +44,10 @@ class PortalController extends Controller
 
     public function edit(TenantContext $context): Response
     {
-        $tenant = Tenant::query()->findOrFail($context->requireId());
+        $tenant = Tenant::query()->select('tenants.*')->selectSub(Tenant::confirmedContactFingerprint(), 'confirmed_contact_hash')->findOrFail($context->requireId());
         Gate::authorize('update', $tenant);
 
-        return Inertia::render('Shop/Settings', ['shop' => $tenant->only(['name', 'description', 'email', 'phone', 'address', 'working_hours', 'is_public_in_directory']), 'canPublish' => Gate::allows('shop.publish'), 'action' => route('shop.settings.update')]);
+        return Inertia::render('Shop/Settings', ['shop' => $tenant->only(['name', 'description', 'email', 'phone', 'address', 'working_hours', 'publish_working_hours', 'is_public_in_directory']), 'contactConfirmed' => $tenant->hasConfirmedContact(), 'canPublish' => Gate::allows('shop.publish'), 'action' => route('shop.settings.update')]);
     }
 
     public function update(AdministrationRequest $request, TenantContext $context, ShopAdministration $admin): RedirectResponse

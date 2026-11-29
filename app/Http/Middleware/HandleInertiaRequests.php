@@ -38,7 +38,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        if ($request->is('shop*', 'platform/*')) {
+        if ($request->routeIs('home', 'directory.*')) {
+            Inertia::flushShared();
+        }
+        if ($request->routeIs('directory.*')) {
+            return [];
+        }
+        if ($request->routeIs('home')) {
+            return [
+                'account' => $request->user() ? ['verified' => $request->user()->hasVerifiedEmail()] : null,
+                'accountRoutes' => ['login' => route('login'), 'account' => route('account.show'), 'verification' => route('verification.notice')],
+            ];
+        }
+        if ($request->is('shop', 'shop/*', 'platform/*')) {
             Inertia::encryptHistory();
         }
 

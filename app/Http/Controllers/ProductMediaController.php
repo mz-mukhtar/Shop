@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Services\ProductMedia;
-use App\Support\PlanEligibility;
+use App\Services\PublicDirectoryQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -20,10 +20,9 @@ class ProductMediaController extends Controller
         return $this->image($product, $media);
     }
 
-    public function publicImage(int $id, ProductMedia $media, PlanEligibility $plans): StreamedResponse
+    public function publicImage(int $id, ProductMedia $media, PublicDirectoryQuery $directory): StreamedResponse
     {
-        $product = Product::query()->withoutGlobalScope('tenant')->whereKey($id)->whereNull('archived_at')->where('is_published_publicly', true)->whereHas('tenant', fn ($query) => $query->where('status', 'active')->where('is_public_in_directory', true))->with('tenant')->firstOrFail();
-        abort_unless($plans->feature($product->tenant, 'live_showcase'), 404);
+        $product = $directory->visibleProduct($id)->firstOrFail();
 
         return $this->image($product, $media);
     }

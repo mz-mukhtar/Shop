@@ -90,6 +90,38 @@ try {
     await send('Page.reload', { ignoreCache: true });
     await waitForLoad(previousLoads);
     await waitFor(emptyExpected ? 'document.querySelector("#directory") && document.documentElement.lang === "en"' : 'document.querySelector("#directory article") && document.documentElement.lang === "en"');
+    if (!emptyExpected) {
+        await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
+        async function search(name) {
+            await evaluate(`document.querySelector('[name=q]').value = ${JSON.stringify(name)}; document.querySelector('[name=q]').focus()`);
+            await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', text: '\r', code: 'Enter', windowsVirtualKeyCode: 13 });
+            await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+            await waitFor(`document.querySelector('[name=q]') && new URL(location.href).searchParams.get('q') === ${JSON.stringify(name)}`);
+        }
+        await search('Shelf coffee 15');
+        await evaluate("Array.from(document.querySelectorAll('#directory h4 a')).find(a => a.textContent === 'Shelf coffee 15').click()");
+        await waitFor("document.querySelector('main h1')?.textContent === 'Shelf coffee 15'");
+        assert.ok(await evaluate('document.body.innerText.includes("52.25 ETB /") && !!document.querySelector("a[href^=tel]")'));
+        for (const language of ['am', 'om', 'en']) {
+            await evaluate(`var input=document.querySelector('header select');input.value='${language}';input.dispatchEvent(new Event('change',{bubbles:true}))`);
+            await waitFor(`document.documentElement.lang === '${language}'`);
+            assert.ok(await evaluate('document.documentElement.scrollWidth <= 360 && !document.body.innerText.includes("directory.")'));
+        }
+        if (process.env.ETHIONEXT_BROWSER_ARTIFACTS) {
+            const shot = await send('Page.captureScreenshot', { format: 'png' });
+            await writeFile(process.env.ETHIONEXT_BROWSER_ARTIFACTS + '/public-product-360.png', Buffer.from(shot.data, 'base64'));
+        }
+        await evaluate("document.querySelector('main a').click()");
+        await waitFor("document.querySelector('main h1')?.textContent === 'A Coffee Cooperative' && document.querySelectorAll('main li').length === 12");
+        await evaluate("document.querySelector('main nav a').click()");
+        await waitFor("location.search.includes('page=2') && document.querySelectorAll('main li').length === 3");
+        const beforeHome = completedLoads;
+        await send('Page.navigate', { url });
+        await waitForLoad(beforeHome);
+        await waitFor('document.querySelector("[name=q]")');
+        await search('A Coffee Cooperative');
+        assert.equal(await evaluate("document.querySelector('#directory h3 a')?.textContent"), 'A Coffee Cooperative');
+    }
     assert.deepEqual(exceptions, []);
     if (process.env.ETHIONEXT_BROWSER_ARTIFACTS) {
         await mkdir(process.env.ETHIONEXT_BROWSER_ARTIFACTS, { recursive: true });
