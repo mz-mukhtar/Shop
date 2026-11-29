@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\CustomerReturns;
+use App\Services\RetailLedger;
 use App\Support\Capabilities;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -77,6 +79,26 @@ class HandleInertiaRequests extends Middleware
                                     $navigation[] = ['label' => 'catalogui.categories', 'url' => route('shop.categories.index')];
                                 }
                             }
+                        }
+
+                        $ledger = app(RetailLedger::class);
+                        $own = $ledger->scope($user);
+                        if ($access->allows($user, 'sales.view', $own) || $access->allows($user, 'cash.session.open_close', $own, true)) {
+                            $navigation[] = ['label' => 'retail.sales', 'url' => route('shop.sales.index')];
+                        }
+
+                        $returns = app(CustomerReturns::class);
+                        if ($returns->eligible($user, 'one') || $returns->eligible($user, 'two')) {
+                            $navigation[] = ['label' => 'retail.returns', 'url' => route('shop.returns.index')];
+                        }
+
+                        foreach (['customers.view' => 'customers', 'expenses.view' => 'expenses'] as $cap => $page) {
+                            if ($access->allows($user, $cap)) {
+                                $navigation[] = ['label' => 'retail.'.$page, 'url' => route('shop.'.$page.'.index')];
+                            }
+                        }
+                        if ($access->allows($user, 'reports.sales') || $access->allows($user, 'reports.inventory') || $access->allows($user, 'reports.financial')) {
+                            $navigation[] = ['label' => 'retail.reports', 'url' => route('shop.reports.index')];
                         }
 
                         return $navigation;

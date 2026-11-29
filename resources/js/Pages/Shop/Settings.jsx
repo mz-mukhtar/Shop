@@ -37,6 +37,7 @@ export default function Settings({ shop, action, canPublish, contactConfirmed })
     }
 
     return <AccountLayout title="adminui.settings" wide>
+        <a className="inline-flex min-h-11 items-center underline" href="/shop/settings/returns">{t('retail.approval_settings')}</a>
         <form className="space-y-5" onSubmit={event => { event.preventDefault(); form.patch(action); }}>
             <Errors form={form} />
             {fields.map(([name, label]) => <Field key={name} name={name} label={label} required={name === 'name'}

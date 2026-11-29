@@ -27,7 +27,7 @@ class InventoryMigrationTest extends TestCase
         Schema::dropAllTables();
         $pending = [];
         foreach (glob(database_path('migrations/*.php')) as $path) {
-            if (str_contains($path, '210058') || str_contains($path, '210059')) {
+            if (basename($path) >= '2026_11_15_210058') {
                 $pending[] = $path;
             } else {
                 (require $path)->up();

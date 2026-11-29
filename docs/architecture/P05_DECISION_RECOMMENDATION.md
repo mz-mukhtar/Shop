@@ -1,6 +1,6 @@
 # P-05 — Return and inventory-adjustment valuation
 
-**Status: RECOMMENDED — AWAITING PRODUCT OWNER APPROVAL**
+**Partially approved on 2026-11-29.** The Product Owner approved the customer return valuation and disposition rules below. The posting version is `p05-2026-11-29-returns`. The separate correction and opening-stock proposals await approval. The dated P-05 entry in the architecture decision register governs.
 
 **Proposed contract:** `p05-2026-11-16-v1` (P-05 v1). **Proposed adoption date:** 2026-11-16. It becomes effective only through a separate, dated approval by **Mahi Zeki Mukhtar — EthioNext Shop Product Owner**, recorded in the ADR register. If approved later, record the actual approval date; do not backdate it. This proposal neither changes P-04 (`p04-2026-11-15`) nor authorizes implementation or persistent migrations today.
 
@@ -95,13 +95,13 @@ These are proposed operation-specific restrictions **within** the approved P-02 
 | --- | --- | --- |
 | Identified loss; quarantine transfer/release | Owner, manager, storekeeper: `inventory.adjust.propose` | Different owner/manager: `inventory.adjust.approve`; inspect evidence and costs |
 | Positive valued gain; unknown-batch FIFO loss | Owner, manager, storekeeper | Different **owner**, also holding adjustment approval; higher-evidence exception |
-| Customer return/refund, including zero-money | Owner or manager: `sales.refund` | Different owner/manager with `sales.refund`, required cost inspection and authorized drawer access where cash moves |
+| Customer return/refund, including zero-money | Owner, manager, or designated shopkeeper in One-person mode | One person allows the owner or named delegate to approve and post alone. Two people requires a different eligible owner or manager to approve and post. |
 | Read costs and reconciliation | Existing permitted owner/manager/storekeeper/accountant scopes | Does not imply posting permission |
 | Cashier; accountant; platform administrator | No adjustment/refund approval through their roles | No implicit role escalation, owner impersonation or emergency bypass |
 
-**No self-approval.** Recheck requester and approver as enabled, verified, same-tenant and currently authorized at posting. If either loses authority, require reassignment and fresh approval. Approvals bind an immutable proposal version, evidence, allocation/disposition, quote and stock/return-cap fingerprint; edits invalidate them. The approver executes the atomic posting, which records requester, inspector, approver and executing actor. Inspector and approver may be the same person; requester and approver may not.
+**Two-person mode and proposed stock corrections prohibit self-approval.** Recheck requester and approver as enabled, verified, same-tenant and currently authorized at posting. If either loses authority, require reassignment and fresh approval. Approvals bind an immutable proposal version, evidence, allocation/disposition, quote and stock/return-cap fingerprint; edits invalidate them. The approver executes the atomic posting, which records requester, inspector, approver and executing actor. In One-person return mode an authorized owner or named delegate may fill every role.
 
-This is deliberately stricter than current review-only counts and the source application's owner-only refund. It requires two appropriately authorized employees; returns need two owner/manager identities, and gains/unidentified losses need a different owner approver. A sole eligible owner cannot self-approve. Staff provisioning and plan capacity must accommodate this before launching the workflows; do not create shared accounts or a platform override to avoid that operational cost.
+A sole owner may choose One person. The default Two people requires another eligible account. Under the separate proposed correction rules, gains and qualifying unidentified losses would still need an independent owner approver.
 
 Use controlled reason codes plus a required explanation/evidence reference: `count_shortage`, `count_gain`, `recovered_loss`, `damage`, `expired_goods`, `customer_return_resellable`, `customer_return_nonresellable`, `quarantine_hold`, `inspection_release`. An unrecognized code rejects; a generic "other" code cannot bypass valuation. Descriptions are management evidence, not permission to rewrite posted history.
 
@@ -240,8 +240,4 @@ Reviewed contract fingerprints below identify the **current inputs** to this pro
 | `DATABASE_COMPATIBILITY.md` | `3b5c2cb6baabc9f0ef1e4cd5282b2d6fdcb389e3e8a0bd21db86cb6f333393ff` |
 | `ROLE_PERMISSION_MATRIX.md` | `3f68289854aeca711f3a97f6724dfc524b6326bbe7a4f5714387c52c040706e1` |
 
-**For the Product Owner to issue separately; the following is proposed wording, not an approval record:**
-
-> I, Mahi Zeki Mukhtar, EthioNext Shop Product Owner, approve P-05 contract `p05-2026-11-16-v1` in `docs/architecture/P05_DECISION_RECOMMENDATION.md`, with an approval date of November 16, 2026. I approve its original-allocation return valuation and cumulative money/COGS rules; no inventory or COGS reversal for nonresellable returns; evidenced valued reconciliation gains; identified batch losses and explicit owner-approved FIFO attribution for qualifying unknown-batch shortages; linked return/quarantine lots; two-person posting with no self-approval; owner-only gain/unknown-batch-loss approval; open funded drawers for positive cash refunds and the zero-money exception; and the narrowly bounded P-06 expired-plan return/cash-reconciliation behavior. I accept the staffing implications and the deferred exceptions described in the proposal. Preserve approved P-04 numeric/accounting rules, immutable history and all 56 unresolved legacy audit cases. This authorizes the corresponding future implementation once this approval is recorded; operational use requires the stated acceptance tests to pass. It does not authorize persistent migrations, legacy fabrication, deployment, or any P-03/P-08 policy change.
-
-If approval occurs on another date, the Product Owner must substitute that actual date. After explicit approval, record the approver/date/proposal fingerprint in `ARCHITECTURE_DECISIONS.md`, update only P-05 annotations and incorporate these refinements into R-01/S-01 and the compatibility plan without changing approved P-04 rules. **Until then P-05 remains unapproved and all dependent posting remains unavailable.**
+The Product Owner recorded partial approval on 2026-11-29 in the architecture decision register. Stock-correction valuation and opening-stock posting still require explicit decisions.

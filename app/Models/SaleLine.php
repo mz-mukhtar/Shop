@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Database\Factories\SaleLineFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,8 +12,17 @@ use Illuminate\Support\Collection;
 
 class SaleLine extends Model
 {
-    /** @use HasFactory<\Database\Factories\SaleLineFactory> */
-    use HasFactory, BelongsToTenant;
+    /** @use HasFactory<SaleLineFactory> */
+    use BelongsToTenant, HasFactory;
+
+    protected static function booted(): void
+    {
+        $protect = static function (self $record): void {
+            abort_if($record->getRawOriginal('policy_version') !== null, 409, 'retail.immutable');
+        };
+        static::updating($protect);
+        static::deleting($protect);
+    }
 
     protected $fillable = [
         'tenant_id',
@@ -70,7 +80,7 @@ class SaleLine extends Model
     /**
      * FIFO batch allocations for this line, oldest received batch first.
      *
-     * @return \Illuminate\Support\Collection<int, \App\Models\SaleBatchAllocation>
+     * @return Collection<int, SaleBatchAllocation>
      */
     public function fifoAllocations(): Collection
     {

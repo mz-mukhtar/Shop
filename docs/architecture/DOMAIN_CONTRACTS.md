@@ -191,10 +191,10 @@ Original received quantity/value plus documented adjustment/return changes recon
 
 ## R-01 — Returns and refunds
 
-Needs P-05 approval. Source reference: `B:app/Services/SaleService.php:155`; source has no batch restoration, so new allocation-aware logic is required.
+Customer returns approved 2026-11-29 under `p05-2026-11-29-returns`. Source reference: `B:app/Services/SaleService.php:155`; source has no batch restoration, so new allocation-aware logic is required.
 
 - A posted sale is immutable. Return headers/lines/allocation links are new records. Cumulative returned quantity cannot exceed the original line or allocation, including nonresellable returns. No free-text replacement sale creates stock.
-- Validate current owner/manager permission, original tenant, open authorized cash session, refund capacity and prior return version under transaction locks.
+- Validate the request’s recorded one-person or two-person mode, current staff grants and actor permissions, original tenant, open authorized cash session, refund capacity and prior return version under transaction locks.
 - If the physical batch is known, validate it belongs to an original allocation. Otherwise restore from original allocations in reverse original allocation order; this is an explicit proposed valuation convention for fungible goods.
 - For each original allocation, prorate purchase/transport/labor values and its posted COGS-cent share cumulatively by returned quantity. Each increment is the new cumulative amount minus amounts assigned to previous returned quantities, including damaged/nonresellable slices. Full eligible return exhausts the original allocation budgets exactly.
 - Resellable goods restore the exact assigned original component values/quantity and reverse their original posted COGS shares. Return to the original eligible lot, preserving FIFO timestamp. If that lot is unsuitable/expired/quarantined, use a linked inspected return lot with original valuation/provenance and current availability posting time after approval.

@@ -14,6 +14,9 @@ use App\Http\Controllers\Shop\DirectoryResourceController;
 use App\Http\Controllers\Shop\InventoryController;
 use App\Http\Controllers\Shop\PortalController;
 use App\Http\Controllers\Shop\ReceiptController;
+use App\Http\Controllers\Shop\ReturnsController;
+use App\Http\Controllers\Shop\SalesController;
+use App\Http\Controllers\Shop\ShopRecordsController;
 use App\Http\Controllers\Shop\StaffController;
 use App\Http\Controllers\Shop\StockCountController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +62,29 @@ Route::prefix('platform/shops')->name('platform.shops.')->middleware(['auth', 'v
 });
 Route::prefix('shop')->name('shop.')->middleware(['auth', 'verified', 'tenant'])->group(function (): void {
     Route::get('/', [PortalController::class, 'index'])->name('home');
+    Route::get('/settings/returns', [ReturnsController::class, 'settings'])->name('returns.settings');
+    Route::post('/settings/returns', [ReturnsController::class, 'save']);
+    Route::get('/returns', [ReturnsController::class, 'index'])->name('returns.index');
+    Route::post('/returns/{action}/{id}', [ReturnsController::class, 'act'])->whereIn('action', ['request', 'edit', 'approve', 'post'])->whereNumber('id');
+    Route::controller(ShopRecordsController::class)->group(function (): void {
+        Route::get('/customers', 'customers')->name('customers.index');
+        Route::get('/customers/lookup', 'customers')->name('customers.lookup');
+        Route::get('/customers/export', 'customers')->name('customers.export');
+        Route::post('/customers/{id?}', 'customer')->whereNumber('id');
+        Route::get('/expenses', 'expenses')->name('expenses.index');
+        Route::post('/expenses/{id?}', 'expense')->whereNumber('id');
+        Route::get('/reports', 'reports')->name('reports.index');
+        Route::get('/reports/export', 'reports')->name('reports.export');
+    });
+    Route::prefix('sales')->name('sales.')->controller(SalesController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/lookup', 'lookup')->name('lookup');
+        Route::post('/quote', 'quote')->name('quote');
+        Route::post('/checkout', 'post')->name('post');
+        Route::get('/drawer/{id}', 'entries')->whereNumber('id')->name('entries');
+        Route::post('/drawer/{action}', 'drawer')->whereIn('action', ['till.create', 'cash.open', 'cash.close', 'cash.review', 'cash.in', 'cash.out'])->name('drawer');
+        Route::get('/{id}', 'receipt')->whereNumber('id')->name('receipt');
+    });
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::get('/inventory/{product}', [InventoryController::class, 'show'])->name('inventory.show');
     Route::get('/stock-movements', [InventoryController::class, 'movements'])->name('movements.index');

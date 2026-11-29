@@ -36,7 +36,7 @@ Legend: **Y** allowed within the assigned tenant and all other checks; **Own** o
 | `sales.view` receipt/history | — | Y | Y | Own | — | Y |
 | `sales.override` price reduction/increase | — | Y | Y | — | — | — |
 | `sales.below_cost` explicit acknowledgement | — | Y | — | — | — | — |
-| `sales.refund` approve/execute | — | Y | Y | — | — | — |
+| `sales.refund` request/approve/post | — | Y | Y | — | — | — |
 | `cash.session.open_close` | — | Y | Y | Own | — | — |
 | `cash.entries.view` | — | Y | Y | Own | — | Y |
 | `cash.tills.manage` | — | Y | — | — | — | — |
@@ -91,3 +91,5 @@ Storekeepers need cost visibility to enter supplier receipts; that is an explici
 - Session/capability revocation after role or restriction changes.
 
 These tests are planned; none was added in Phase 0. Preserve `A:tests/Feature/ExampleTest.php` and use existing PHPUnit infrastructure rather than adding a permission package or browser dependency by default.
+
+The sales.refund row describes baseline eligibility. Approval also requires the recorded shop mode. P-05 return authorization (2026-11-29) gives named shopkeepers exact receipt lookup and funded settlement for the approved return. The owner alone changes grants. Revocation applies at posting. Two-person approvals require distinct eligible identities. General drawer administration retains its existing role ceiling.

@@ -19,7 +19,7 @@ Where an ADR has an accepted technical core and an open business policy, both ar
 | P-02 | Role privileges | Matrix in `ROLE_PERMISSION_MATRIX.md`; owner-only staff/privilege changes; manager can approve counts/refunds; accountant sees costs but cannot sell | Exposing later private capabilities |
 | P-03 | Public inventory privacy | Publish advertised price, unit and in/out-of-stock status; hide exact quantities, thresholds, costs, private specifications and internal aggregates | Phase 1 Welcome payload review and later directory UX |
 | P-04 | **APPROVED 2026-11-15 — Mahi Zeki Mukhtar**; accounting/stock policy | Scaled quantities, value-weighted overhead, FIFO by availability posting time, four-decimal inventory value with explicit cent posting/rounding bridge; technical bounds in contracts | Numeric migration, receiving, allocation, reports |
-| P-05 | Return and adjustment valuation | Restore eligible goods to original allocation batches, deterministic reverse-allocation order; linked return lot if unsuitable; no automatic refund deadline initially; owner/manager authorization | Returns, stock adjustments and financial reporting |
+| P-05 | **Partially approved 2026-11-29**. Customer returns only. Stock corrections and opening stock await a separate decision. | Restore eligible goods to original allocation batches, deterministic reverse-allocation order; linked return lot if unsuitable; no automatic refund deadline initially; owner/manager authorization | Returns, stock adjustments and financial reporting |
 | P-06 | Plan and expiry policy | Manual assignment snapshots; count all persisted products and active/invited staff including owner; expired read/export plus prior-sale returns, no new trading; hide expired shops publicly | Entitlements, provisioning UI and expiry behavior |
 | P-07 | Owner onboarding | Platform provisions a pending shop and invites its owner; self-service shop registration/request flow deferred | Later account/provisioning work |
 | P-08 | Catalog translation readiness | UI supports all three languages; product/shop text falls back to the shop's default language with no automatic translation; publication need not await three complete descriptions | Later catalog/public content UX |
@@ -239,3 +239,13 @@ Enforce quotas and feature flags server-side under the tenant coordination lock.
 Tenant pending/suspended status and plan expiry are separate concerns. Proposed expired behavior is owner/accountant read/export and authorized prior-sale returns/cash reconciliation, with no new sales/receiving/catalog growth; public listing hidden. Pending/suspended tenants cannot trade or appear publicly. Trial periods and grace periods are deferred; a free/manual plan can have no end date. The capability/operation exception list is explicit in contracts, never a general bypass.
 
 **Tests:** Boundary/concurrent quota use, invitations/activation, downgrade, inactive plan versus existing snapshot, expiry instant, suspended tenant, unknown feature, audited assignment and absence of automated billing assumptions.
+
+## P-05 customer returns decision · 2026-11-29
+
+The EthioNext Shop Product Owner approved the customer return portions of `p05-2026-11-16-v1`. The posting version is `p05-2026-11-29-returns`. This entry supersedes earlier open-status statements for customer returns.
+
+Refund against the original immutable charge using cumulative gross and tax. Assign original component values and posted COGS using cumulative allocation quantities. Inspected resellable goods restore those values. For nonresellable goods record the refund and physical disposition with zero stock restoration and zero COGS reversal.
+
+Each owner chooses One person or Two people. Two people is the default. Under One person, the owner and individually designated eligible same-shop staff, including shopkeepers, can request, approve and post independently. Under Two people, an eligible requester and a different eligible approver sign even when the requester owns the shop. The approver posts the approved version. Each request retains its mode. Current authority and grants are checked again at posting. Audit the grantor, changes, requester, approver and poster.
+
+Stock-correction valuation, gains, losses, disposal of existing owned stock and opening-stock evidence and valuation await separate approvals. Counts remain observations.

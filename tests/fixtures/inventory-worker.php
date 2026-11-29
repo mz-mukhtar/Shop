@@ -3,7 +3,10 @@
 use App\Models\StockMovement;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\CashCheckout;
+use App\Services\CustomerReturns;
 use App\Services\InventoryService;
+use App\Services\RetailLedger;
 use App\Services\ShopAdministration;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Console\Kernel;
@@ -30,7 +33,15 @@ try {
         $app->make(ShopAdministration::class)->status($actor, Tenant::findOrFail($data['tenant']), 'suspended');
     } else {
         $app->make(TenantContext::class)->runForUser($actor, function () use ($app, $data, $actor): void {
-            if ($data['action'] === 'disable') {
+            if ($data['action'] === 'sale') {
+                $app->make(CashCheckout::class)->post($actor, $data['payload']);
+            } elseif ($data['action'] === 'refund') {
+                $app->make(CustomerReturns::class)->act($actor, 'post', $data['target'], $data['payload']);
+            } elseif ($data['action'] === 'withdraw') {
+                $app->make(RetailLedger::class)->drawer($actor, 'cash.out', $data['payload']);
+            } elseif ($data['action'] === 'close') {
+                $app->make(RetailLedger::class)->drawer($actor, 'cash.close', $data['payload']);
+            } elseif ($data['action'] === 'disable') {
                 $app->make(ShopAdministration::class)->updateStaff($actor, Tenant::findOrFail($data['tenant']), User::findOrFail($data['target']), ['is_active' => false]);
             } elseif ($data['action'] === 'cancel') {
                 $app->make(InventoryService::class)->cancel($actor, $data['receipt'], $data['version'], $data['key']);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Database\Factories\SaleFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,8 +12,17 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Sale extends Model
 {
-    /** @use HasFactory<\Database\Factories\SaleFactory> */
-    use HasFactory, BelongsToTenant;
+    /** @use HasFactory<SaleFactory> */
+    use BelongsToTenant, HasFactory;
+
+    protected static function booted(): void
+    {
+        $protect = static function (self $record): void {
+            abort_if($record->getRawOriginal('policy_version') !== null, 409, 'retail.immutable');
+        };
+        static::updating($protect);
+        static::deleting($protect);
+    }
 
     protected $fillable = [
         'tenant_id',

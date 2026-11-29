@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
 const endpoint = process.env.CDP_ENDPOINT || 'http://127.0.0.1:19224';
@@ -36,7 +38,7 @@ const evaluate = async expression => {
 };
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(expression) {
-    for (let i = 0; i < 120; i++) { if (await evaluate(`!!(${expression})`)) return; await pause(100); }
+    for (let i = 0; i < 120; i++) { if (await evaluate(`!!(document.body && (${expression}))`)) return; await pause(100); }
     throw new Error(`Browser condition timed out: ${expression}`);
 }
 async function navigate(path, selector) {
@@ -58,7 +60,7 @@ async function screen(name) {
     for (const width of [360, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(80);
         assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), true, `${name}: overflow at ${width}`);
-        if (['Receipt preview', 'Posted receipt', 'Stock overview'].includes(name) && [360, 1440].includes(width)) {
+        if (['Receipt preview', 'Posted receipt', 'Stock overview', 'Cash checkout','Sales receipt','Return approval','Owner reports'].includes(name) && [360, 1440].includes(width)) {
             const screenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
             await writeFile(`${root}/screenshots/${name.toLowerCase().replaceAll(' ', '-')}-${width}.png`, Buffer.from(screenshot.data, 'base64'));
         }
@@ -67,7 +69,7 @@ async function screen(name) {
     for (const locale of ['am', 'om', 'en']) {
         await evaluate(`(()=>{const select=document.querySelector('header select');select.value='${locale}';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
         await waitFor(`document.documentElement.lang==='${locale}'`);
-        assert.equal(await evaluate('/catalogui\\.|adminui\\.|authui\\.|inventory\\./.test(document.body.innerText)'), false, `${name}: untranslated keys in ${locale}`);
+        assert.equal(await evaluate('/catalogui\\.|adminui\\.|retail\\.|authui\\.|inventory\\./.test(document.body.innerText)'), false, `${name}: untranslated keys in ${locale}`);
     }
     screens.push(name);
 }
@@ -194,6 +196,82 @@ try {
     assert.equal(await api('/shop/receipts/create'), 403);
     assert.equal(await api('/shop/stock-counts'), 403);
     assert.equal(await evaluate('/Purchase value|Transport \(ETB\)|Labor \(ETB\)/.test(document.querySelector("main").innerText)'), false);
+    await send('Network.clearBrowserCookies');
+    await login('cash-owner@example.test','Retail-Owner-123');
+    const counter=JSON.parse(await readFile(root+'/cash-fixture.json','utf8'));
+    if (process.env.ETHIONEXT_LABEL_ORIGIN) {
+        await navigate('/shop/products/'+counter.product+'/label','article svg');
+        const {data}=await send('Page.printToPDF',{printBackground:true,displayHeaderFooter:false,paperWidth:3.5,paperHeight:5});
+        const file=root+'/screenshots/counter-label';
+        await writeFile(file+'.pdf',Buffer.from(data,'base64'));
+        execFileSync('pdftoppm',['-r','200','-png',file+'.pdf',file]);
+        const destination=execFileSync('zbarimg',['--quiet','--raw',file+'-1.png'],{encoding:'utf8'}).trim();
+        assert.equal(destination,process.env.ETHIONEXT_LABEL_ORIGIN+'/shops/'+counter.tenant+'/products/'+counter.product);
+        const anonymous=await fetch(destination);
+        assert.equal(anonymous.status,200);
+        assert.match(await anonymous.text(),/Counter coffee/);
+    }
+    for (const draft of counter.drafts) {
+        assert.equal(await jsonPost('/shop/receipts/'+draft+'/post',{operation_key:randomUUID(),confirmed:true,lock_version:1}),200);
+    }
+    await navigate('/shop/customers','details');
+    await evaluate('document.querySelector("main details").open=true'); await fill('input[name=name]','Synthetic counter customer'); await submit('form:has([name=name])');
+    await waitFor('document.body.innerText.includes("Synthetic counter customer")');
+    await screen('Customers');
+    await navigate('/shop/sales','main input[name=name]');
+    await fill('main input[name=name]','Coffee counter'); await submit('form:has([name=name])');
+    await waitFor('document.querySelector("select[name=till]")');
+    await fill('form:has([name=till]) [name=amount]','100'); await submit('form:has([name=till])');
+    await waitFor('document.querySelector("[name=product_id_query]")');
+    await fill('[name=product_id_query]','POS-12345');
+    await waitFor('document.querySelector("[name=product_id] option:nth-child(2)")?.textContent.includes("Counter coffee")');
+    await select('[name=product_id]',await evaluate('document.querySelector("[name=product_id] option:nth-child(2)").value'));
+    await fill('article input[inputmode=decimal]','3');
+    await evaluate("document.querySelector('details:has([name=customer_id_query])').open=true");
+    await fill('[name=customer_id_query]','Synthetic counter customer');
+    await waitFor('document.querySelector("[name=customer_id] option:nth-child(2)")?.textContent.includes("Synthetic counter customer")');
+    await select('[name=customer_id]',await evaluate('document.querySelector("[name=customer_id] option:nth-child(2)").value'));
+    const button = text => evaluate(`[...document.querySelectorAll('main button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);
+    await button('Review total'); await waitFor('document.querySelector("[name=tender]")');
+    assert.equal(await evaluate('document.querySelector("#checkout-summary").innerText.includes("300.00 ETB")'),true);
+    await screen('Cash checkout'); await fill('[name=tender]','350'); await button('Complete cash sale');
+    await waitFor('document.querySelector("#cash-receipt")');
+    assert.ok(await evaluate('document.body.innerText.includes("50.00 ETB") && document.body.innerText.includes("300.00 ETB")'));
+    await screen('Sales receipt');
+    const returnUrl=await evaluate("document.querySelector('a[href*=\"/shop/returns?reference=\"]').href");
+    await navigate('/shop/settings/returns','[name=mode]');
+    await evaluate("document.querySelectorAll('main input[type=radio]')[1].click()");
+    await submit('main form'); await waitFor('document.querySelector("main [role=status]")');
+    await navigate(returnUrl,'[name=evidence]');
+    await fill('main fieldset input[inputmode=decimal]','1');
+    await evaluate("var selectDisposition=[...document.querySelectorAll('main select')].find(s=>[...s.options].some(o=>o.value==='resellable'));selectDisposition.value='resellable';selectDisposition.dispatchEvent(new Event('change',{bubbles:true}))");
+    await fill('[name=reason]','Shelf return'); await fill('[name=evidence]','Inspected sealed coffee');
+    await select('select[name=session]',await evaluate('document.querySelector("select[name=session] option:nth-child(2)").value'));
+    await submit('form:has([name=evidence])'); await waitFor('document.body.innerText.includes("Awaiting approval")');
+    await button('Approve this proposal'); await waitFor('document.body.innerText.includes("Post return and settle refund")');
+    assert.ok(await evaluate('document.querySelector("main").innerText.includes("Refund drawer · Coffee counter")'));
+    await screen('Return approval'); await button('Post return and settle refund');
+    await waitFor('document.body.innerText.includes("Return posted")');
+    await navigate('/shop/sales','main details');
+    await evaluate("[...document.querySelectorAll('main details')].find(d=>d.querySelector('summary').innerText.includes('300.00')).open=true");
+    await evaluate("var closeForm=[...document.querySelectorAll('main form')].find(f=>f.querySelector('button').textContent==='Close till');closeForm.id='closing-form'");
+    await fill('#closing-form [name=amount]','300'); await submit('#closing-form');
+    await waitFor('document.body.innerText.includes("Till closed") && !document.querySelector("[name=product_id_query]")');
+    await navigate('/shop/expenses','[name=title]');
+    await fill('[name=title]','Synthetic paper bags'); await fill('form:has([name=title]) [name=reason]','Counter supplies');
+    await fill('form:has([name=title]) [name=amount]','15.25'); await submit('form:has([name=title])');
+    await waitFor('document.body.innerText.includes("Synthetic paper bags")');
+    await evaluate("document.querySelector('main article details').open=true");
+    await fill('article [name=reason]','Duplicate expense'); await submit('article form');
+    await waitFor('document.body.innerText.includes("Reversal of expense")');
+    await screen('Operating expenses');
+    await navigate('/shop/reports','main dl');
+    for (const [label,amount] of [['Gross profit','120.00 ETB'],['Net sales excluding tax','200.00 ETB'],['Cost of goods sold after returns','80.00 ETB'],['Closed drawer variance','0.00 ETB']]) {
+        assert.ok(await evaluate(`[...document.querySelectorAll('dt')].find(d=>d.innerText===${JSON.stringify(label)})?.nextElementSibling.innerText===${JSON.stringify(amount)}`),label);
+    }
+    await screen('Owner reports');
+    await click('a[href*="/shop/sales/drawer/"]'); await waitFor('document.querySelector("main article") && document.body.innerText.includes("Expected cash")');
+    await screen('Drawer ledger');
     assert.deepEqual(exceptions, []);
     console.log(JSON.stringify({ screens, widths: [360,768,1440], languages: ['en','am','om'], receipt: 'draft, exact preview, confirmed post', count: 'snapshot, submit, review without stock change', storekeeper: 'stale receipt and count redirects, real throttle and retry guidance, keyboard error focus', cashier: 'cost and receiving restrictions verified', javascriptExceptions: exceptions }, null, 2));
 } catch (error) {
