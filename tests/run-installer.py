@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+from datetime import datetime
 from contextlib import contextmanager, ExitStack
 import hashlib
 import json
@@ -19,6 +20,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
+from zoneinfo import ZoneInfo
 
 
 BASE = Path(__file__).resolve().parents[1]
@@ -98,7 +100,8 @@ class Browser:
 def database(root, password, series):
     name = "shop-installer-" + secrets.token_hex(4)
     file = root / "database.env"
-    file.write_text("MARIADB_ROOT_PASSWORD=" + password + "\nMARIADB_DATABASE=shop_fresh\nMARIADB_USER=shop_operator\nMARIADB_PASSWORD=" + password + "\n")
+    control_password = secrets.token_hex(32)
+    file.write_text("MARIADB_ROOT_PASSWORD=" + control_password + "\nMARIADB_DATABASE=shop_fresh\n")
     subprocess.run(["docker", "run", "--rm", "--pull=never", "-d", "--name", name, "--tmpfs", "/var/lib/mysql:rw,nosuid,size=768m",
                     "--env-file", str(file), "-p", "127.0.0.1::3306", f"mariadb:{series}", "--sql-mode=NO_ENGINE_SUBSTITUTION", "--character-set-server=utf8mb3", "--collation-server=utf8mb3_general_ci"], check=True, stdout=subprocess.DEVNULL)
     try:
@@ -106,12 +109,17 @@ def database(root, password, series):
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0, "MariaDB startup")
         def query(sql, user="root"):
             return subprocess.check_output(["docker", "exec", "-i", "-e", "MYSQL_PWD", name, "mariadb", "--default-character-set=utf8mb4", "-u" + user, "-NB"],
-                                           input=sql, text=True, env=os.environ | {"MYSQL_PWD": password}).strip()
+                                           input=sql, text=True, env=os.environ | {"MYSQL_PWD": control_password if user == "root" else password}).strip()
+        literal = password.replace("\\", "\\\\").replace("'", "''")
+        query("CREATE USER 'shop_operator'@'%' IDENTIFIED BY '" + literal + "';")
+        rights = "SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,EVENT,EXECUTE"
+        query(f"GRANT {rights} ON `shop\\_fresh`.* TO 'shop_operator'@'%';")
         query("CREATE DATABASE shop_existing; GRANT ALL ON shop_existing.* TO 'shop_operator'@'%'; CREATE TABLE shop_existing.keep_me(id INT);")
-        query("CREATE DATABASE shop_cli CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON shop_cli.* TO 'shop_operator'@'%';"
+        query("CREATE DATABASE shop_cli CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT " + rights + " ON shop_cli.* TO 'shop_operator'@'%';"
               "CREATE DATABASE shop_restricted; GRANT SELECT ON shop_restricted.* TO 'shop_operator'@'%';")
         profile = query("USE shop_fresh; SELECT VERSION(), @@session.sql_mode, @@character_set_database, @@default_storage_engine;", "shop_operator")
-        print("Fresh server profile:", profile, flush=True)
+        assert query("SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE PRIVILEGE_TYPE <> 'USAGE'", "shop_operator") == "0"
+        print("Fresh server profile (ordinary user, zero global privileges):", profile, flush=True)
         assert profile.split("\t")[1:] == ["NO_ENGINE_SUBSTITUTION", "utf8mb3", "InnoDB"]
         yield subprocess.check_output(["docker", "port", name, "3306/tcp"], text=True).strip().split(":")[-1], query
     finally:
@@ -183,18 +191,16 @@ def verify_account_messages(browser, origin, admin, mailbox):
     return detail, replacement, owner, new_password
 
 
-
 def verify_shop_day(browser, origin, account, query):
     detail, admin_password, owner, owner_password = account
 
-    def api(path, data=None, inertia=False):
-        result = browser.run("""const [path, data, inertia]=arguments;
+    def api(path, data=None):
+        result = browser.run("""const [path, data]=arguments;
             const token=document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN=')).split('=').slice(1).join('=');
             const headers={Accept:'application/json','Content-Type':'application/json','X-XSRF-TOKEN':decodeURIComponent(token)};
-            if(inertia) headers['X-Inertia']='true';
             return fetch(path,{method:data===null?'GET':'POST',headers,body:data===null?null:JSON.stringify(data)})
                 .then(async r=>({status:r.status, payload:(r.ok && r.headers.get('content-type')?.includes('application/json'))
-                    ?await r.json():null, path:new URL(r.url).pathname}));""", path, data, inertia)
+                    ?await r.json():null, path:new URL(r.url).pathname}));""", path, data)
         assert result["status"] == 200, (path, result["status"])
         return result["payload"] if result["payload"] is not None else result["path"]
 
@@ -215,7 +221,7 @@ def verify_shop_day(browser, origin, account, query):
     assert item["name"] == name
     supplier = api("/shop/receipts/lookup/suppliers")["items"][0]
     for quantity, cost in [("2", "40"), ("3", "50")]:
-        receipt = operation("receipts", {"supplier_id": supplier["id"], "received_date": "2026-11-29",
+        receipt = operation("receipts", {"supplier_id": supplier["id"], "received_date": datetime.now(ZoneInfo("Africa/Addis_Ababa")).date().isoformat(),
                             "transport_total": "0", "labor_total": "0", "lines": [{"product_id": item["id"],
                             "unit": "pcs", "quantity": quantity, "unit_purchase_cost": cost, "stock_status": "saleable"}]})
         assert receipt.startswith("/shop/receipts/") and receipt.rsplit("/", 1)[1].isdigit()
@@ -235,7 +241,8 @@ def verify_shop_day(browser, origin, account, query):
     operation("returns/post/" + str(refund), {"version": 1})
     assert query("SELECT refund_minor,reversed_cogs_minor FROM shop_fresh.customer_returns").split() == ["10000", "5000"]
     operation("sales/drawer/cash.close", {"session": drawer, "amount": "300"})
-    totals = api("/shop/reports", inertia=True)["props"]["totals"]
+    browser.visit(origin + "/shop/reports")
+    totals = browser.run("""return JSON.parse(document.querySelector('script[data-page]').textContent).props.totals""")
     assert [totals[k] for k in ("net_sales", "net_cogs", "gross_profit", "variance")] == [20000, 8000, 12000, 0]
     print("PASS installed web shop day: two FIFO lots, 300 ETB sale, 100 refund, net sales 200, net COGS 80, gross profit 120, drawer variance 0; four-byte Unicode round trip", flush=True)
 
@@ -373,8 +380,8 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         journal = app / "storage/app/setup-progress.json"
         initial = json.loads(journal.read_text())
         assert admin["password"] not in journal.read_text()
-        if layout == "interrupted":
-            # Reserve a table from the second migration to exercise MariaDB's real DDL failure.
+        if layout in ("split", "interrupted"):
+            # Stop after a known committed migration before continuing in a new browser session.
             fields = browser.run("return Object.fromEntries(new FormData(document.querySelector('form')))")
             cookies = json.loads(request(browser.url + "/cookie"))["value"]
             headers = {"Cookie": "; ".join(c["name"] + "=" + c["value"] for c in cookies)}
@@ -383,6 +390,7 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
                 assert response.status == 200
             assert json.loads(journal.read_text())["step"] == "migrating"
             assert query("SELECT COUNT(*) FROM shop_fresh.migrations") == "1"
+        if layout == "interrupted":
             query("CREATE TABLE shop_fresh.cache (sentinel INT);")
             browser.visit(origin + "/setup")
             wait(lambda: browser.run("return !!document.querySelector('[role=alert]')"), "Migration collision")
@@ -392,8 +400,15 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
             assert query("SHOW COLUMNS FROM shop_fresh.cache LIKE 'sentinel';") and not (app / ".env").exists()
             print("PASS interrupted MariaDB migration preserved evidence and key; retry stopped safely", flush=True)
             return
+        if layout == "split":
+            request(browser.url + "/cookie", method="DELETE")
+            browser.visit(origin + "/setup")
+            browser.heading("Welcome to shop setup")
+            browser.fill({"secret": secret})
         browser.submit()
         browser.heading("Your shop is ready")
+        if layout == "split":
+            print("PASS resumed after a committed migration using a new operator session", flush=True)
         shot("07-complete")
         config = json.loads((app / ".shop-settings.json").read_text())
         assert config["database.connections.mysql.password"] == password == config["mail.mailers.smtp"]["password"]

@@ -36,10 +36,15 @@ final class InstallationDatabase
         }
     }
 
+    public static function supportsVersion(string $version): bool
+    {
+        return preg_match('/^(?:5\.5\.5-)?(?:10\.11|11\.4)\.\d+-MariaDB(?:[-+.~]|$)/i', $version) === 1;
+    }
+
     public function qualify(bool $fresh): string
     {
         [$version, $engine, $charset, $database] = $this->connection->query('SELECT VERSION(), @@default_storage_engine, @@character_set_database, DATABASE()')->fetch(PDO::FETCH_NUM);
-        if (! preg_match('/^(?:5\.5\.5-)?(?:10\.11|11\.4)\.\d+-MariaDB(?:[-+.~]|$)/i', $version)) {
+        if (! self::supportsVersion($version)) {
             throw new InstallationProblem('Unsupported database version. Select MariaDB 10.11 or 11.4 for this release.');
         }
         if (strtolower($engine) !== 'innodb') {
