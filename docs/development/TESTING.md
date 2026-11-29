@@ -62,10 +62,10 @@ To exercise production vendors and compiled-only pages, extract the candidate fr
 
 The starting checkout at `30dfe30729514485b5007a74c78c44b918977c36`, including the pending inventory patch, independently reproduced **242 SQLite passes, 21 skips and 2,704 assertions**, **263 MariaDB passes and 2,923 assertions**, a passing build and five passing Chromium suites. The first in-place browser invocation reached all five suites but flagged a checkout-state change. A private copy passed its full file-isolation guard. This is the comparison baseline, separate from the patched results.
 
-| Patched candidate | Local result |
+| Phase 0 cleanup candidate | Local result |
 | --- | --- |
-| PHPUnit on PHP 8.5.11 and PHP 8.4.28 | SQLite **248 passed, 21 skipped, 2,729 assertions** per runtime. The 21 skips are MariaDB-specific and ran on MariaDB. |
-| MariaDB 11.4 PHPUnit on both PHP versions | **269 passed, zero skipped, 2,948 assertions** per runtime, including migration coverage and independent-process concurrency. |
+| PHPUnit on PHP 8.5.11 and PHP 8.4.28 | SQLite **247 passed, 21 skipped, 2,728 assertions** per runtime. The 21 skips are MariaDB-specific and ran on MariaDB. Cleanup removed one placeholder test and its single assertion. |
+| MariaDB 11.4 PHPUnit on both PHP versions | **268 passed, zero skipped, 2,947 assertions** per runtime, including migration coverage and independent-process concurrency. |
 | Setup lifecycle | A clean copy installed with `composer setup`, initialized `.env` against an explicit empty SQLite file, migrated and seeded reference plans. The repeat retained the exact environment and database hashes. Forced preproduction demo seeding was rejected. The six setup regressions passed. |
 | Clean frontend build | `npm ci` and `npm run build` passed on Node.js 24.21.0. Vite emitted an optional Fontaine fallback warning. |
 | Browser acceptance | **Five passed in direct mode and five in split mode**, with zero JavaScript exceptions, no skipped suites, and local SMTP invitation/verification/recovery acceptance. |
@@ -84,7 +84,7 @@ Updates stay within the Laravel 13 and Symfony 8.1 lines. The Composer resolver 
 
 Five Chromium suites cover account recovery/verification, platform-to-owner-to-staff onboarding, catalog/media/CSV, receiving/count review and the public directory. They check English/Amharic/Afaan Oromo and 360/768/1440-pixel layouts, with no JavaScript exceptions in the verified runs. Successful HTTP 200 or compilation alone is not browser acceptance.
 
-Pure numeric tests cover bounds, exact parsing, overflow, rounding, mixed units, largest remainder and FIFO depletion. Feature tests cover tenant/role/plan enforcement, DTO privacy, migration preservation, atomic receipt posting, replay, movement conservation and stale counts. The retained `tests/Unit/ExampleTest.php` is a scaffold assertion, not evidence of feature coverage; do not count it as an inventory/security guarantee.
+Pure numeric tests cover bounds, exact parsing, overflow, rounding, mixed units, largest remainder and FIFO depletion. Feature tests cover tenant/role/plan enforcement, DTO privacy, migration preservation, atomic receipt posting, replay, movement conservation and stale counts.
 
 ## Quality and limitations
 
