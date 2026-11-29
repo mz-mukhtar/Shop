@@ -160,6 +160,18 @@
         "access_pending": "Shop access is not available yet. You can continue browsing the public shop directory."
     },
     "adminui": {
+        "invitation": "Owner invitation",
+        "readiness": "Shop readiness",
+        "all": "All",
+        "owner_verified": "Owner verified and enabled",
+        "awaiting_owner": "Needs a verified, enabled owner",
+        "expired_plan": "Plan expired",
+        "no_invitation": "No invitation recorded",
+        "delivery": "Invitation email",
+        "no_attempt": "No current delivery recorded",
+        "ready_activate": "The plan and owner are ready. Confirm activation to open shop access.",
+        "activation_effect": "Activation restores eligible staff access. Published listings follow the shop’s directory settings.",
+        "suspension_effect": "Suspending a shop blocks its workspace and removes its listings from the public directory.",
         "receiving_yes": "Receiving is included.",
         "receiving_no": "Receiving is unavailable on this plan.",
         "sales_yes": "Cash sales need posted, saleable stock.",

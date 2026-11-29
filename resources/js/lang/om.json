@@ -160,6 +160,18 @@
         "access_pending": "Seensi suuqii ammatti hin jiru. Galmee suuqota uummataa ilaaluun itti fufuu dandeessu."
     },
     "adminui": {
+        "invitation": "Afeerrii abbaa suuqii",
+        "readiness": "Qophii suuqii",
+        "all": "Hunda",
+        "owner_verified": "Abbaan mirkanaa’ee herregni isaa banaadha",
+        "awaiting_owner": "Abbaa mirkanaa’ee herregni isaa banaa ta’e barbaada",
+        "expired_plan": "Yeroon karooraa darbe",
+        "no_invitation": "Afeerraan galmaa’e hin jiru",
+        "delivery": "Imeelii afeerrii",
+        "no_attempt": "Ergaan yeroo ammaa hin galmoofne",
+        "ready_activate": "Karoorrii fi abbaan qophaa’aniiru. Suuqicha banuuf hojiirra oolchuu mirkaneessi.",
+        "activation_effect": "Banuun hojjettoota eeyyamamaniif seensa deebisa. Tarreen oomishaa qindaa’ina suuqichaa hordofa.",
+        "suspension_effect": "Suuqicha dhaabuun iddoo hojii cufa, tarree isaa galmee ummataa keessaa dhoksa.",
         "receiving_yes": "Meeshaa simachuun hammatameera.",
         "receiving_no": "Karoora kanaan meeshaa simachuun hin danda’amu.",
         "sales_yes": "Gurgurtaan maallaqaa meeshaa gurguramu kan galmaa’e barbaada.",

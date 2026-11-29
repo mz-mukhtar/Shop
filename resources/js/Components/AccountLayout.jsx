@@ -84,6 +84,22 @@ export default function AccountLayout({ title, children, wide = false }) {
             </dialog>
         </div>;
     }
+    if (page.url.startsWith('/platform/')) {
+        return <div className="workspace min-h-screen bg-[#f4f5ee] text-[#172e26]">
+            <Head title={t(title)}/>
+            <a href="#main-content" className="sr-only focus:not-sr-only">{t('catalogui.skip')}</a>
+            <header className="border-b border-stone-300 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4 py-2 sm:px-8">
+                <Link href="/platform/shops" className="inline-flex min-h-11 items-center gap-2 font-semibold"><span aria-hidden="true" className="market-mark">E</span>EthioNext Shop</Link>
+                <div className="flex flex-wrap items-center gap-x-4">{language}{accountControls}</div>
+            </div></header>
+            <main id="main-content" className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
+                {title !== 'adminui.platform' && <Link className="mb-2 inline-flex min-h-11 items-center underline" href="/platform/shops">{t('adminui.platform')}</Link>}
+                <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6"><h1 className="mb-4 text-2xl font-semibold">{t(title)}</h1>
+                    {status && !operation && <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3">{t(status)}</p>}{operationError}{children}
+                </section>
+            </main>
+        </div>;
+    }
     return <div className="min-h-screen bg-stone-50 text-stone-900">
         <Head title={t(title)} />
         <header className="border-b border-stone-200 bg-white"><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-5">

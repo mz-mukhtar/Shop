@@ -56,7 +56,7 @@ const submit=async(selector='form')=>evaluate(`document.querySelector(${JSON.str
 const message=async(email,key)=>{for(let i=0;i<60;i++){const messages=JSON.parse(await readFile(mailbox,'utf8'));const found=messages.findLast(m=>m.to===email && m[key]);if(found)return found[key];await pause(100);}throw new Error('Isolated mail not received.');};
 const screens=[];
 async function screen(name){
- for(const width of [360,768,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await pause(50);assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),true,`${name} overflow ${width}`);}
+ for(const width of [320,360,768,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await pause(50);assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),true,`${name} overflow ${width}`);}
  for(const locale of ['am','om','en']){await evaluate(`(()=>{const select=document.querySelector('select');select.value='${locale}';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);await waitFor(`document.documentElement.lang==='${locale}'`);assert.equal(await evaluate('document.body.innerText.includes("adminui.")'),false,`${name} untranslated key`);}
  const first=await evaluate('(()=>{const input=document.querySelector("form input:not([type=hidden])");if(!input)return false;input.focus();return true;})()');
  if(first){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});assert.equal(await evaluate('document.activeElement!==document.body'),true,`${name} keyboard focus`);}
@@ -100,7 +100,19 @@ try{
  await evaluate(`(()=>{const button=document.querySelector('button[value=suspended]');const input=button.form.querySelector('[name=current_password]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Platform-Browser-123');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await evaluate('(()=>{const button=document.querySelector("button[value=suspended]");button.form.requestSubmit(button);})()');await waitFor('!document.querySelector("button[value=suspended]")');await logout();
  await login('owner-browser@example.test','Owner-Browser-123');assert.equal(await api('/shop'),403);assert.equal(await evaluate('document.body.innerText.includes("Shop access is suspended")'),true);
+ await logout();await login('platform-browser@example.test','Platform-Browser-123');
+ await navigate('/platform/shops','[name=q]');await fill('[name=q]','Browser published shop');
+ await evaluate("document.querySelector('[name=status]').value='suspended';document.querySelector('[name=q]').form.requestSubmit()");
+ await waitFor('location.search.includes("status=suspended") && document.querySelectorAll("main li a").length===1');
+ await evaluate('document.querySelector("main li a").click()');await waitFor('document.querySelector("button[value=active]")');
+ assert.ok(await evaluate('document.body.innerText.includes("Owner verified and enabled") && !document.body.innerText.includes("Accepted · Pending")'));
+ await fill('form:has(button[value=active]) [name=current_password]','Platform-Browser-123');
+ await evaluate('document.querySelector("button[value=active]").click()');await waitFor('!document.querySelector("button[value=active]") && document.querySelector("button[value=suspended]")');
+ const historyLength=await evaluate('document.querySelectorAll("main ol li").length');
+ await evaluate("const plans=document.querySelector('[name=plan_id]');const other=[...plans.options].find(o=>o.value && o.value!==plans.value);if(!other)throw Error('Missing alternate plan fixture');plans.value=other.value;plans.dispatchEvent(new Event('change',{bubbles:true}));");
+ await fill('form:has([name=plan_id]) [name=current_password]','Platform-Browser-123');await submit('form:has([name=plan_id])');
+ await waitFor(`document.querySelector("main [role=status]") && document.querySelectorAll("main ol li").length > ${historyLength}`);
  assert.deepEqual(exceptions,[]);
  if(process.env.ETHIONEXT_BROWSER_ARTIFACTS){await mkdir(process.env.ETHIONEXT_BROWSER_ARTIFACTS,{recursive:true});const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});await writeFile(`${process.env.ETHIONEXT_BROWSER_ARTIFACTS}/onboarding-final.png`,Buffer.from(shot.data,'base64'));}
- console.log(JSON.stringify({screens,widths:[360,768,1440],languages:['en','am','om'],ownerInvitation:'accepted and verified',activation:'passed',settings:'saved',staff:['cashier','storekeeper'],crossTenant:404,roleEscalation:422,overQuota:409,suspension:403,javascriptExceptions:exceptions},null,2));
+ console.log(JSON.stringify({screens,widths:[320,360,768,1440],languages:['en','am','om'],ownerInvitation:'accepted and verified',activation:'passed',settings:'saved',staff:['cashier','storekeeper'],crossTenant:404,roleEscalation:422,overQuota:409,suspension:403,reactivation:'passed',javascriptExceptions:exceptions},null,2));
 }finally{socket.close();}

@@ -105,6 +105,40 @@ class ShopAdministrationTest extends TestCase
         $this->assertGreaterThanOrEqual(7, DB::table('administration_events')->where('tenant_id', $shop->id)->count());
     }
 
+    public function test_platform_search_filters_paginate_verified_owners_and_expired_plans_without_private_records(): void
+    {
+        $platform = $this->platform();
+        $shop = Tenant::factory()->create(['name' => 'Buna 100% Corner', 'assignment_ends_at' => now()->subMinute()]);
+        User::factory()->owner()->create(['tenant_id' => $shop->id]);
+        $peers = Tenant::factory()->count(21)->create(['name' => 'Buna 100 Corner', 'status' => 'pending']);
+        $this->signIn($platform)->get('/platform/shops?q=100%25&readiness=owner_verified')->assertInertia(fn (Assert $page) => $page
+            ->has('shops.data', 1)->where('shops.data.0.id', $shop->id)->where('shops.data.0.plan_state', 'expired')
+            ->where('shops.data.0.owner_ready', true)->missing('shops.data.0.email')->missing('shops.data.0.plan_snapshot_json'));
+        $this->get('/platform/shops?readiness=expired_plan')->assertInertia(fn (Assert $page) => $page->has('shops.data', 1));
+        $this->get('/platform/shops?q=Buna&status=pending&readiness=awaiting_owner&page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('shops.data', 1)->where('shops.data.0.id', $peers->last()->id)->where('shops.data.0.owner_ready', false)
+            ->where('shops.prev_page_url', fn (string $url): bool => str_contains($url, 'readiness=awaiting_owner') && str_contains($url, 'q=Buna')));
+        $this->signIn(User::factory()->owner()->create(['tenant_id' => $shop->id]))->get('/platform/shops')->assertForbidden();
+    }
+
+    public function test_checklist_distinguishes_failed_delivery_expiry_and_accepted_verified_ownership(): void
+    {
+        Mail::fake();
+        $this->signIn($this->platform())->post('/platform/shops', $this->payload())->assertRedirect();
+        $shop = Tenant::query()->where('slug', 'approved-shop')->sole();
+        $owner = User::query()->where('tenant_id', $shop->id)->sole();
+        $detail = '/platform/shops/'.$shop->id;
+        DB::table('account_links')->where('user_id', $owner->id)->update(['delivery_status' => 'failed']);
+        $this->get($detail)->assertInertia(fn (Assert $page) => $page->where('invitation.delivery', 'failed')
+            ->where('invitation.can_resend', true)->where('readiness.owner', false)->where('readiness.plan', true));
+        $this->travel(61)->minutes();
+        $this->get($detail)->assertInertia(fn (Assert $page) => $page->where('invitation.expired', true));
+        DB::table('staff_invitations')->where('user_id', $owner->id)->update(['status' => 'accepted', 'accepted_at' => now()]);
+        $owner->forceFill(['email_verified_at' => now(), 'is_active' => true])->save();
+        $this->get($detail)->assertInertia(fn (Assert $page) => $page->where('invitation.status', 'accepted')
+            ->where('invitation.delivery', null)->where('invitation.can_resend', false)->where('readiness.owner', true));
+    }
+
     public function test_invalid_plan_and_existing_owner_do_not_leave_partial_shops(): void
     {
         $actor = $this->platform();
