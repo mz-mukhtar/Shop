@@ -34,7 +34,7 @@ class SalesController extends Controller
         return Inertia::render('Shop/Sales/Index', [
             'session' => $own?->id, 'scopeKey' => $actor->tenant_id.'-'.$actor->id, 'expired' => $expired, 'canSell' => $canSell,
             'canInventory' => $plans->feature($actor->tenant, 'inventory_batches'), 'canOverride' => $can('sales.override'), 'canBelow' => $can('sales.below_cost'),
-            'canOpen' => $can('cash.session.open_close'), 'canClose' => $can('cash.session.open_close', true), 'canManage' => $can('cash.tills.manage'),
+            'canCustomers' => $can('customers.view'), 'canOpen' => $can('cash.session.open_close'), 'canClose' => $can('cash.session.open_close', true), 'canManage' => $can('cash.tills.manage'),
             'canMove' => $can('cash.move'), 'canReview' => $can('cash.review', true), 'drawers' => $drawers,
             'tills' => $can('cash.session.open_close') ? $ledger->table('cash_tills')->whereNotIn('id', $ledger->table('cash_sessions')->whereNull('closed_at')->select('till_id'))->orderBy('name')->get(['id', 'name']) : [],
             'sales' => $history ? Sale::query()->when($actor->role === 'cashier', fn ($q) => $q->where('user_id', $actor->id))->whereNotNull('policy_version')->latest('id')->simplePaginate(20, ['id', 'reference_no', 'sold_at', 'total_minor'])->withQueryString() : null,
@@ -74,6 +74,23 @@ class SalesController extends Controller
         };
 
         return response()->json($ledger->drawer($request->user(), $action, $request->validate(['operation_key' => 'required|uuid', ...$fields])));
+    }
+
+    public function entries(Request $request, int $id, RetailLedger $ledger): Response
+    {
+        $actor = $request->user();
+        $session = $ledger->table('cash_sessions')->find($id) ?? abort(404);
+        abort_unless($ledger->access->allows($actor, 'cash.entries.view', $ledger->scope($actor, $session->user_id), true), 403);
+        $entries = $ledger->table('cash_entries')->where('session_id', $id)
+            ->select(['id', 'kind', 'posted_at', 'reason', 'amount_minor'])
+            ->selectSub($ledger->table('users')->whereColumn('users.id', 'cash_entries.actor_id')->select('name'), 'actor')
+            ->orderByDesc('id')->simplePaginate(30);
+
+        return Inertia::render('Shop/Sales/Drawer', [
+            'till' => $ledger->table('cash_tills')->where('id', $session->till_id)->value('name'),
+            'expected' => $session->expected_minor ?? $ledger->expected($id), 'counted' => $session->counted_minor,
+            'variance' => $session->variance_minor, 'entries' => $entries,
+        ]);
     }
 
     public function receipt(Request $request, int $id, RetailLedger $ledger): Response

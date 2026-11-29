@@ -125,7 +125,7 @@ class CustomerReturns
             abort_unless($this->eligible($requester, $r->mode), 403);
             $data = json_decode($r->request_data, true, flags: JSON_THROW_ON_ERROR);
             $quote = $this->valuation->quote($saleId, $data);
-            abort_unless($quote === json_decode($r->proposal, true, flags: JSON_THROW_ON_ERROR), 409, 'retail.return_changed');
+            abort_unless($quote == json_decode($r->proposal, true, flags: JSON_THROW_ON_ERROR), 409, 'retail.return_changed');
             $hash = $this->hash($id, $saleId, $r->mode, $version, $data, $quote);
             if ($action === 'approve') {
                 abort_unless($r->status === 'requested', 409, 'retail.inspection_required');
@@ -137,9 +137,9 @@ class CustomerReturns
             $entry = null;
             if ($quote['refund'] > 0) {
                 $session = $this->ledger->table('cash_sessions')->whereNull('closed_at')->lockForUpdate()->find($data['session'] ?? 0) ?? abort(409, 'retail.funding');
-                $entry = $this->ledger->entry($user,$session->id,$operation,'refund',-$quote['refund'],'Return '.$id);
+                $entry = $this->ledger->entry($user, $session->id, $operation, 'refund', -$quote['refund'], 'Return '.$id);
             }
-            $this->valuation->settle($id,$user->id,$operation,$quote);
+            $this->valuation->settle($id, $user->id, $operation, $quote);
             $table->update(['poster_id' => $user->id, 'posted_at' => now('UTC'), 'status' => 'posted', 'cash_entry_id' => $entry]);
 
             return $id;

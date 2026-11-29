@@ -98,6 +98,21 @@ class CustomerReturnsTest extends TestCase
         $this->transact('returns/request/'.$sale, $data)->assertNotFound();
     }
 
+    public function test_owner_approves_manager_request_and_original_charge_survives_repricing(): void
+    {
+        [$owner,$sale,$data] = $this->example('kg');
+        $manager = User::factory()->create(['role' => 'manager', 'tenant_id' => $owner->tenant_id]);
+        $this->loginAs($manager);
+        $data['items'][0]['quantity'] = '0.375';
+        $id = $this->transact('returns/request/'.$sale, $data)->assertOk()->json('id');
+        $this->transact('returns/approve/'.$id, ['version' => 1])->assertForbidden();
+        DB::table('products')->where('tenant_id', $owner->tenant_id)->update(['selling_price_minor' => 20000]);
+        $this->loginAs($owner);
+        $this->transact('returns/approve/'.$id, ['version' => 1])->assertOk();
+        $this->transact('returns/post/'.$id, ['version' => 1])->assertOk();
+        $this->assertDatabaseHas('customer_returns', ['requester_id' => $manager->id, 'approver_id' => $owner->id, 'refund_minor' => 3750, 'reversed_cogs_minor' => 1875]);
+    }
+
     public function test_prior_sale_refund_after_expiry_checks_suspension_and_enabled_grants(): void
     {
         [$owner,$sale,$data] = $this->example();
@@ -130,6 +145,9 @@ class CustomerReturnsTest extends TestCase
         $this->transact('returns/approve/'.$id, ['version' => 1])->assertConflict();
         $data['items'][0]['disposition'] = 'nonresellable';
         $data['items'][] = array_replace($data['items'][0], ['quantity' => '2', 'disposition' => 'resellable', 'destination' => 'linked']);
+        $this->transact('returns/edit/'.$id, $data + ['version' => 1])->assertUnprocessable();
+        $data['items'][0]['allocation'] = DB::table('sale_batch_allocations')->where('sequence', 2)->value('id');
+        $data['items'][1]['allocation'] = DB::table('sale_batch_allocations')->where('sequence', 1)->value('id');
         $this->transact('returns/edit/'.$id, $data + ['version' => 1])->assertOk();
         $this->transact('returns/approve/'.$id, ['version' => 2])->assertOk();
         $this->transact('returns/post/'.$id, ['version' => 2])->assertOk();

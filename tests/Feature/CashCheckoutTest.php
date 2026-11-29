@@ -39,6 +39,7 @@ class CashCheckoutTest extends TestCase
         $this->postJson('/shop/sales/quote', $cart)->assertUnprocessable();
         $other = User::factory()->create(['tenant_id' => $owner->tenant_id, 'role' => 'cashier']);
         $this->loginAs($other);
+        $this->getJson('/shop/sales/drawer/'.$session)->assertForbidden();
         $this->getJson('/shop/sales/'.$id)->assertForbidden();
         $this->postJson('/shop/sales/drawer/cash.close', $close)->assertForbidden();
         $this->loginAs(User::factory()->owner()->create());

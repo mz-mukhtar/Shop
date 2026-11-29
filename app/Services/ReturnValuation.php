@@ -23,6 +23,11 @@ class ReturnValuation
         $allocated = $used = $slices = [];
         $refund = $tax = $cogs = $restored = 0;
         $rows = $data['items'];
+        foreach (collect($rows)->groupBy('line') as $parts) {
+            if ($parts->pluck('disposition')->unique()->count() > 1) {
+                abort_if($parts->contains(fn (array $part): bool => empty($part['allocation'])), 422, 'retail.mixed_lots');
+            }
+        }
         usort($rows, fn ($a, $b) => [$a['line'], empty($a['allocation']), $a['allocation'] ?? 0, $a['disposition']] <=> [$b['line'], empty($b['allocation']), $b['allocation'] ?? 0, $b['disposition']]);
         foreach ($rows as $row) {
             $line = $lines->get($row['line']) ?? abort(422, 'retail.return_limit');

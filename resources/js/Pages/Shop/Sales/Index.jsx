@@ -5,7 +5,7 @@ import ReceiptLookup from '../../../Components/ReceiptLookup';
 import { ActionForm, Field, Pager, send, money, buttonClass, quietClass, inputClass } from '../../../Components/Retail';
 import { useTranslation } from '../../../hooks/useTranslation';
 
-function Checkout({ session, scopeKey, canOverride, canBelow }) {
+function Checkout({ session, scopeKey, canOverride, canBelow, canCustomers }) {
     const { t } = useTranslation();
     const storage = 'retail-cart:' + scopeKey + ':' + session;
     const [draft,setDraft] = useState(() => {
@@ -23,7 +23,7 @@ function Checkout({ session, scopeKey, canOverride, canBelow }) {
     async function act(post) {
         if (running.current) return;
         running.current = true; setBusy(true); setError('');
-        const cart = { session, lines:draft.rows.map(row => ({product_id:row.id, unit:row.unit,quantity:row.quantity,override:row.override || null,reason:row.reason || '',below_cost:!!row.below})) };
+        const cart = { session, customer_id:draft.customer?.id || null, lines:draft.rows.map(row => ({product_id:row.id, unit:row.unit,quantity:row.quantity,override:row.override || null,reason:row.reason || '',below_cost:!!row.below})) };
         try {
             if (!post) { setQuote(await send('/shop/sales/quote',cart)); return; }
             const payload=draft.pending || {...cart,tender:draft.tender,token:quote.token,operation_key:crypto.randomUUID()};
@@ -52,6 +52,9 @@ function Checkout({ session, scopeKey, canOverride, canBelow }) {
                 </details>}
                 <button className={quietClass} onClick={()=>change(draft.rows.filter(r=>r.id!==row.id))}>{t('catalogui.remove')}</button>
             </article>)}
+            {canCustomers && <details><summary className="py-3">{t('retail.customer_optional')} · {draft.customer?.name || t('retail.guest')}</summary>
+                <ReceiptLookup endpoint={location.origin+'/shop/customers/lookup'} name="customer_id" label="retail.customer" selected={draft.customer} value={draft.customer?.id || ''} onSelect={customer=>{setDraft({...draft,customer});setQuote(null)}}/>
+            </details>}
             {!!draft.rows.length && <button className={quietClass} onClick={()=>act(false)}>{t('retail.quote')}</button>}
         </fieldset>
         {quote && <section className="rounded-xl bg-emerald-50 p-4"><h2 className="text-xl font-semibold">{t('retail.due')} · {quote.total} ETB</h2>
@@ -74,6 +77,7 @@ export default function Index(props) {
         {props.canOpen && !session && !!tills.length && <ActionForm path={path+'cash.open'} label="retail.open"><label>{t('retail.till')}<select className={inputClass} name="till">{tills.map(till=><option key={till.id} value={till.id}>{till.name}</option>)}</select></label><Field label="retail.float" name="amount" inputMode="decimal" required /></ActionForm>}
         {session && props.canSell && <Checkout key={session} {...props} />}
         {drawers?.data.map(s=><details key={s.id}><summary className="py-3 font-semibold">{t('retail.till')} #{s.till_id} · {t(s.closed_at?'retail.closed':'retail.opened')} · {s.balance} ETB</summary>
+            <Link className={quietClass} href={path+s.id}>{t('retail.drawer_entries')}</Link>
             {!s.closed_at && props.canMove && ['cash.in','cash.out'].map(kind=><ActionForm key={kind} path={path+kind} fixed={{session:s.id}} label={kind==='cash.in'?'retail.in':'retail.out'}><Field label="retail.amount" name="amount" required inputMode="decimal" /><Field label="retail.reason" name="reason" required /></ActionForm>)}
             {!s.closed_at && props.canClose && <ActionForm path={path+'cash.close'} fixed={{session:s.id}} label="retail.close"><Field label="retail.counted" name="amount" required inputMode="decimal"/></ActionForm>}
             {s.closed_at && <p>{t('retail.variance')} · {money(s.variance_minor)} ETB</p>}

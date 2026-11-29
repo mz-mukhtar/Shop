@@ -9,8 +9,9 @@ export default function Returns({history,sale,reference,record,drawers,mode}) {
     const blank=()=>({line:sale?.lines[0]?.id || '',quantity:'',disposition:'pending',allocation:'',destination:'original'});
     const [items,setItems]=useState(record?.data.items || [blank()]);
     const update=(i,key,value)=>setItems(rows=>rows.map((r,n)=>n===i?{...r,...(key==='line'?{allocation:''}:{}),[key]:value}:r));
-    const open=result=>location.assign('/shop/returns?return='+result.id);
+    const open=result=>location.assign('/shop/returns?return='+result.id+(result.replay?'&replayed=1':''));
     return <AccountLayout title="retail.returns"><div className="min-w-0 space-y-5 wrap-anywhere [&_fieldset]:min-w-0 [&_select]:max-w-full">
+        {record?.status==='posted' && new URLSearchParams(location.search).has('replayed') && <p role="status">{t('retail.refund_replayed')}</p>}
         <form action="/shop/returns"><Field label="retail.reference" name="reference" defaultValue={reference || ''} required/><button className={quietClass}>{t('retail.find_sale')}</button></form>
         {reference && !sale && <p role="status">{t('retail.no_sale')}</p>}
         {sale && <section className="space-y-3"><h2 className="text-xl font-semibold">{sale.reference}</h2><p>{t('retail.mode_'+mode)}</p>

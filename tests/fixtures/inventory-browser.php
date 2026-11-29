@@ -46,15 +46,19 @@ $info = $app->make(TenantContext::class)->runForUser($owner, function () use ($o
 file_put_contents(dirname($database).'/inventory-info.json', json_encode($info, JSON_THROW_ON_ERROR));
 echo "Inventory browser fixture ready.\n";
 
-$retailShop = Tenant::factory()->create(['slug' => 'cash-retail-fixture', 'plan_id' => $owner->tenant->plan_id]);
+$retailShop = Tenant::factory()->create(['name' => 'Z Synthetic retail counter', 'slug' => 'cash-retail-fixture', 'plan_id' => $owner->tenant->plan_id]);
 $retailer = User::factory()->owner()->create(['tenant_id' => $retailShop->id, 'username' => 'cash-retail-owner', 'email' => 'cash-owner@example.test', 'password' => 'Retail-Owner-123']);
-$retailer->tenant->update(['is_public_in_directory' => false, 'tax_mode' => 'none']);
-$app->make(TenantContext::class)->runForUser($retailer, function () use ($retailer, $app): void {
-    $item = $app->make(CatalogService::class)->product($retailer, ['name' => 'Counter coffee', 'sku' => 'POS-C', 'barcode' => 'POS-12345', 'unit' => 'pcs', 'selling_price' => '100.00']);
+$retailer->tenant->update(['is_public_in_directory' => true, 'tax_mode' => 'none']);
+$cashFixture = $app->make(TenantContext::class)->runForUser($retailer, function () use ($retailer, $app): array {
+    $item = $app->make(CatalogService::class)->product($retailer, ['name' => 'Counter coffee', 'sku' => 'POS-C', 'barcode' => 'POS-12345', 'unit' => 'pcs', 'selling_price' => '100.00', 'is_published_publicly' => true]);
     $supplier = Supplier::factory()->create();
+    $drafts = [];
     foreach ([['2', '40'], ['3', '50']] as [$quantity,$cost]) {
         $inventory = $app->make(InventoryService::class);
         $draft = $inventory->draft($retailer, ['operation_key' => (string) Str::uuid(), 'supplier_id' => $supplier->id, 'received_date' => '2026-11-29', 'transport_total' => '0', 'labor_total' => '0', 'lines' => [['product_id' => $item->id, 'unit' => 'pcs', 'quantity' => $quantity, 'unit_purchase_cost' => $cost, 'stock_status' => 'saleable']]]);
-        $inventory->post($retailer, $draft->id, 1, (string) Str::uuid());
+        $drafts[] = $draft->id;
     }
+
+    return ['product' => $item->id, 'tenant' => $retailer->tenant_id, 'drafts' => $drafts];
 });
+file_put_contents(dirname($database).'/cash-fixture.json', json_encode($cashFixture, JSON_THROW_ON_ERROR));

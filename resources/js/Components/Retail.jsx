@@ -6,8 +6,8 @@ import { buttonClass, quietClass, inputClass } from './Catalog';
 export { buttonClass, quietClass, inputClass };
 export const money = cents => (Number(cents) / 100).toFixed(2);
 export async function send(path, data, method = 'POST') {
-    const csrf = document.querySelector('meta[name=csrf-token]').content;
-    const response = await fetch(path, { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify(data) });
+    const csrf = decodeURIComponent(document.cookie.split('; ').find(cookie=>cookie.startsWith('XSRF-TOKEN='))?.slice(11) || '');
+    const response = await fetch(path, { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': csrf }, body: JSON.stringify(data) });
     const body = await response.json();
     if (!response.ok) {
         const first = Object.values(body.errors || {}).flat()[0] || body.message;

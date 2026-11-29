@@ -92,6 +92,15 @@ class HandleInertiaRequests extends Middleware
                             $navigation[] = ['label' => 'retail.returns', 'url' => route('shop.returns.index')];
                         }
 
+                        foreach (['customers.view' => 'customers', 'expenses.view' => 'expenses'] as $cap => $page) {
+                            if ($access->allows($user, $cap)) {
+                                $navigation[] = ['label' => 'retail.'.$page, 'url' => route('shop.'.$page.'.index')];
+                            }
+                        }
+                        if ($access->allows($user, 'reports.sales') || $access->allows($user, 'reports.inventory') || $access->allows($user, 'reports.financial')) {
+                            $navigation[] = ['label' => 'retail.reports', 'url' => route('shop.reports.index')];
+                        }
+
                         return $navigation;
                     })];
                 }

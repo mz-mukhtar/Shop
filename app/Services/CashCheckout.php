@@ -22,7 +22,7 @@ class CashCheckout
 
     public function cart(array $input): array
     {
-        $data = Validator::make($input, ['session' => 'required|integer|min:1', 'lines' => 'required|array|list|min:1|max:100',
+        $data = Validator::make($input, ['customer_id' => 'nullable|integer|min:1', 'session' => 'required|integer|min:1', 'lines' => 'required|array|list|min:1|max:100',
             'lines.*' => 'array:product_id,quantity,unit,override,reason,below_cost', 'lines.*.product_id' => 'required|integer|min:1|distinct',
             'lines.*.unit' => 'required|in:pcs,kg', 'lines.*.quantity' => 'required|string|max:24', 'lines.*.override' => 'nullable|string|max:22',
             'lines.*.reason' => 'nullable|string|max:180', 'lines.*.below_cost' => 'sometimes|boolean'])->validate();
@@ -37,12 +37,16 @@ class CashCheckout
         }
         usort($lines, fn ($a, $b) => $a['id'] <=> $b['id']);
 
-        return ['session' => (int) $data['session'], 'lines' => $lines];
+        return ['customer_id' => isset($data['customer_id']) ? (int) $data['customer_id'] : null, 'session' => (int) $data['session'], 'lines' => $lines];
     }
 
     private function calculate(User $actor, Tenant $tenant, array $cart, bool $lock): array
     {
         abort_unless($this->ledger->access->allows($actor, 'sales.create'), 403);
+        if ($cart['customer_id'] !== null) {
+            abort_unless($this->ledger->access->allows($actor, 'customers.view'), 403);
+            $this->ledger->table('customers')->where('id', $cart['customer_id'])->when($lock, fn ($q) => $q->lockForUpdate())->firstOrFail();
+        }
         $products = Product::query()->whereIn('id', array_column($cart['lines'], 'id'))->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get()->keyBy('id');
         $rate = match ($tenant->tax_mode) {
             'none' => 0,'vat_15' => 150000,'tot_2' => 20000,'tot_10' => 100000,'custom' => $tenant->tax_rate_percent4 ?? abort(409, 'retail.invalid_tax'),
@@ -82,19 +86,20 @@ class CashCheckout
             foreach ($allocations as $i => &$allocation) {
                 $allocation['posted_cogs_minor'] = $shares[$i];
             } unset($allocation);
-            $lines[] = ['product_id' => $product->id, 'name' => $product->name, 'sku' => $product->sku, 'unit' => $product->unit, 'qty' => $row['qty'], 'price' => $price, 'normal' => $normal,
+            $lineDiscount = Exact::rounded(max(0, $normal - $price), $row['qty'], 1000, Exact::MONEY_MAX);
+            $lines[] = ['discount_minor' => $lineDiscount, 'product_id' => $product->id, 'name' => $product->name, 'sku' => $product->sku, 'unit' => $product->unit, 'qty' => $row['qty'], 'price' => $price, 'normal' => $normal,
                 'reason' => $row['reason'], 'below' => $row['below'], 'cost' => $cost, 'allocations' => $allocations, ...$charge, ...$posting];
             $net = Exact::add($net, $charge['net'], Exact::MONEY_MAX);
             $tax = Exact::add($tax, $charge['tax'], Exact::MONEY_MAX);
             $total = Exact::add($total, $charge['total'], Exact::MONEY_MAX);
             $cogs = Exact::add($cogs, $posting['cogs_minor'], Exact::MONEY_MAX);
-            $discount = Exact::add($discount, Exact::rounded(max(0, $normal - $price), $row['qty'], 1000, Exact::MONEY_MAX), Exact::MONEY_MAX);
+            $discount = Exact::add($discount, $lineDiscount, Exact::MONEY_MAX);
         }
         $session = $this->ledger->table('cash_sessions')->when($lock, fn ($q) => $q->lockForUpdate())->find($cart['session']) ?? abort(404);
         abort_unless((int) $session->user_id === (int) $actor->id, 403);
         abort_if($session->closed_at, 409, 'retail.state');
 
-        return compact('lines', 'net', 'tax', 'total', 'cogs', 'discount', 'rate', 'mode') + ['tax_label' => $tenant->tax_mode, 'session' => $session->id];
+        return compact('lines', 'net', 'tax', 'total', 'cogs', 'discount', 'rate', 'mode') + ['customer_id' => $cart['customer_id'], 'tax_label' => $tenant->tax_mode, 'session' => $session->id];
     }
 
     private function signature(User $actor, array $quote): string
@@ -129,14 +134,14 @@ class CashCheckout
             abort_unless(hash_equals($this->signature($user, $quote), $data['token']), 409, 'retail.reprice');
             abort_if($tender < $quote['total'], 422, 'retail.tender_short');
             $common = ['tenant_id' => $tenant->id, 'policy_version' => Exact::POLICY];
-            $sale = DB::table('sales')->insertGetId($common + ['user_id' => $user->id, 'session_id' => $cart['session'], 'currency' => 'ETB', 'sold_at' => now('UTC'), 'reference_no' => 'S-'.Str::ulid(),
+            $sale = DB::table('sales')->insertGetId($common + ['customer_id' => $cart['customer_id'], 'customer_type' => $cart['customer_id'] ? 'registered' : 'walk_in', 'user_id' => $user->id, 'session_id' => $cart['session'], 'currency' => 'ETB', 'sold_at' => now('UTC'), 'reference_no' => 'S-'.Str::ulid(),
                 'tax_mode' => $quote['tax_label'], 'tax_rate_percent4' => $quote['rate'], 'tax_inclusive' => $quote['mode'] === 'included', 'subtotal_minor' => $quote['net'],
                 'tax_amount_minor' => $quote['tax'], 'discount_amount_minor' => $quote['discount'], 'total_minor' => $quote['total'], 'total_cogs_minor' => $quote['cogs'], 'gross_profit_minor' => $quote['net'] - $quote['cogs']]);
             foreach ($quote['lines'] as $line) {
                 $id = DB::table('sale_lines')->insertGetId($common + ['sale_id' => $sale, 'product_id' => $line['product_id'], 'description' => $line['name'], 'sku_snapshot' => $line['sku'],
                     'unit_snapshot' => $line['unit'], 'qty_milli' => $line['qty'], 'normal_price_minor' => $line['normal'], 'unit_price_minor' => $line['price'], 'adjustment_reason' => $line['reason'],
                     'tax_rate_percent4' => $quote['rate'], 'tax_treatment' => $quote['mode'], 'line_tax_minor' => $line['tax'], 'net_minor' => $line['net'], 'line_total_minor' => $line['total'],
-                    'line_cogs_minor' => $line['cogs_minor'], 'line_profit_minor' => $line['net'] - $line['cogs_minor'], 'allocated_cost4' => $line['cost'], 'rounding_bridge_cost4' => $line['bridge_cost4']]);
+                    'discount_minor' => $line['discount_minor'], 'line_cogs_minor' => $line['cogs_minor'], 'line_profit_minor' => $line['net'] - $line['cogs_minor'], 'allocated_cost4' => $line['cost'], 'rounding_bridge_cost4' => $line['bridge_cost4']]);
                 foreach ($line['allocations'] as $index => $allocation) {
                     $item = InventoryBatchItem::query()->where('product_id', $line['product_id'])->findOrFail($allocation['batch_item_id']);
                     DB::table('sale_batch_allocations')->insert($common + ['sale_line_id' => $id, 'inventory_batch_item_id' => $item->id, 'unit_snapshot' => $line['unit'],
