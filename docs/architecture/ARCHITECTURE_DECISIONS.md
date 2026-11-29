@@ -17,14 +17,14 @@ Where an ADR has an accepted technical core and an open business policy, both ar
 | --- | --- | --- | --- |
 | P-01 | Tenant/account membership | One shop per tenant; each ordinary account, including an owner, assigned to one shop; globally unique login email. No shop switcher or membership pivot | Later account provisioning and staff flows; Phase 1 may implement/test this provisional boundary |
 | P-02 | Role privileges | Matrix in `ROLE_PERMISSION_MATRIX.md`; owner-only staff/privilege changes; manager can approve counts/refunds; accountant sees costs but cannot sell | Exposing later private capabilities |
-| P-03 | Public inventory privacy | Publish advertised price, unit and in/out-of-stock status; hide exact quantities, thresholds, costs, private specifications and internal aggregates | Phase 1 Welcome payload review and later directory UX |
+| P-03 | Status-only public availability approved 2026-11-29 | Publish advertised price, unit and in/out-of-stock status; hide exact quantities, thresholds, costs, private specifications and internal aggregates | Phase 1 Welcome payload review and later directory UX |
 | P-04 | **APPROVED 2026-11-15 — Mahi Zeki Mukhtar**; accounting/stock policy | Scaled quantities, value-weighted overhead, FIFO by availability posting time, four-decimal inventory value with explicit cent posting/rounding bridge; technical bounds in contracts | Numeric migration, receiving, allocation, reports |
 | P-05 | **Partially approved 2026-11-29**. Customer returns only. Stock corrections and opening stock await a separate decision. | Restore eligible goods to original allocation batches, deterministic reverse-allocation order; linked return lot if unsuitable; no automatic refund deadline initially; owner/manager authorization | Returns, stock adjustments and financial reporting |
 | P-06 | Plan and expiry policy | Manual assignment snapshots; count all persisted products and active/invited staff including owner; expired read/export plus prior-sale returns, no new trading; hide expired shops publicly | Entitlements, provisioning UI and expiry behavior |
 | P-07 | Owner onboarding | Platform provisions a pending shop and invites its owner; self-service shop registration/request flow deferred | Later account/provisioning work |
 | P-08 | Catalog translation readiness | UI supports all three languages; product/shop text falls back to the shop's default language with no automatic translation; publication need not await three complete descriptions | Later catalog/public content UX |
 
-Approval should record date, approver and any changed contract/tests here before dependent implementation. No approval was supplied during Phase 0. Resolve P-03 before implementing its proposed visible-data reduction; all private publication filters are required regardless.
+Approval should record date, approver and any changed contract/tests here before dependent implementation. No approval was supplied during Phase 0. See the later P-03 approval below; all private publication filters are required regardless.
 
 ### Product approvals — 2026-11-15
 
@@ -172,7 +172,7 @@ Taxes/discounts/refunds follow versioned formulas in contracts. Preserve origina
 
 ## ADR-008 — Landed costs and FIFO
 
-**Status:** P-04 receiving/FIFO contract approved 2026-11-15; P-05 return/adjustment portions remain unapproved.
+**Status:** P-04 receiving/FIFO contract approved 2026-11-15; the later P-05 decision approves customer returns only.
 
 **Evidence:** A has supplier/batch/overhead/allocation fields (`A:database/migrations/2026_10_14_144350_create_inventory_batches_table.php:18`, `A:database/migrations/2026_10_14_144358_create_sale_batch_allocations_table.php:18`). Seed receiving divides overhead by mixed unit counts (`A:database/seeders/DemoShopSeeder.php:386`); demo sale selects one qualifying item with strict greater-than (`A:database/seeders/DemoShopSeeder.php:473`). This is not the production allocator. B has no FIFO/batch cost engine (`B:app/Services/CostService.php:33`).
 
@@ -249,3 +249,11 @@ Refund against the original immutable charge using cumulative gross and tax. Ass
 Each owner chooses One person or Two people. Two people is the default. Under One person, the owner and individually designated eligible same-shop staff, including shopkeepers, can request, approve and post independently. Under Two people, an eligible requester and a different eligible approver sign even when the requester owns the shop. The approver posts the approved version. Each request retains its mode. Current authority and grants are checked again at posting. Audit the grantor, changes, requester, approver and poster.
 
 Stock-correction valuation, gains, losses, disposal of existing owned stock and opening-stock evidence and valuation await separate approvals. Counts remain observations.
+
+## Retail plan and public availability decisions · 2026-11-29
+
+The Product Owner approved batch receiving for new Basic cash-retail assignments. The reference plan gains the existing inventory_batches feature. Existing tenant snapshots retain their recorded entitlements until an authorized reassignment. Other plan features, prices and quotas retain their values.
+
+The Product Owner approved P-03 status-only availability. Report “Ask the shop” when positive unresolved legacy stock blocks confirming a saleable balance, including mixed holdings. Otherwise report in stock for proven saleable stock and out of stock when none remains. Quarantined stock does not contribute. Apply this to all anonymous product representations without publishing quantities, costs or the internal reason.
+
+P-05 customer returns retain the 2026-11-29 approval above. Opening lots and stock corrections still need decisions on admissible evidence, valuation and approving authority. P-08 remains open; preserve owner-entered content in all three interfaces.

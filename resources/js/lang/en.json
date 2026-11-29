@@ -102,6 +102,7 @@
         "tax": "Tax is configured per shop."
     },
     "home": {
+        "askShop": "Ask the shop",
         "eyebrow": "Local shops. In-store purchases.",
         "title": "Find what you need, near you.",
         "intro": "Browse advertised prices and stock availability from public shops. Contact the shop to confirm details and buy in person.",
@@ -159,6 +160,10 @@
         "access_pending": "Shop access is not available yet. You can continue browsing the public shop directory."
     },
     "adminui": {
+        "receiving_yes": "Receiving is included.",
+        "receiving_no": "Receiving is unavailable on this plan.",
+        "sales_yes": "Cash sales need posted, saleable stock.",
+        "sales_no": "Cash checkout is unavailable.",
         "platform": "Platform shops",
         "navigation": "Account navigation",
         "portal": "Shop portal",

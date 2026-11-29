@@ -70,6 +70,6 @@ The existing database is deliberately behind source: six additive migrations are
 
 ## Implementation status and open work
 
-P-01/P-02/P-04/P-06/P-07 are approved; P-03/P-05/P-08 remain unresolved. Authentication, administration, catalog, safe imports/media and new-stock receiving/count-review flows have isolated test/browser coverage. Legacy operational cutover is partial. POS, adjustment/return posting, financial reports, public checkout, recurring billing and multi-shop switching are not working features.
+P-01/P-02/P-04/P-06/P-07 are approved; P-03 status-only availability and P-05 customer returns are approved; stock corrections, opening stock and P-08 remain pending. Authentication, administration, catalog, safe imports/media and new-stock receiving/count-review flows have isolated test/browser coverage. Legacy operational cutover is partial. POS, adjustment/return posting, financial reports, public checkout, recurring billing and multi-shop switching are not working features.
 
 Do not reorganize the existing service classes into speculative module layers. Keep the standard Laravel folders and existing React component/layout convention. Shope_Market remains a read-only behavioral reference, never an imported database or deployment dependency. Production readiness requires the checks in [DEPLOYMENT_READINESS.md](../operations/DEPLOYMENT_READINESS.md).

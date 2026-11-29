@@ -38,7 +38,7 @@ export default function Catalog({ shop, product, products, q }) {
                 <Link className="inline-flex min-h-11 items-center text-emerald-900 underline" href={shopPath}>{shop.name}</Link>
                 <h1 className="text-3xl font-semibold">{product.name}</h1>
                 <p className="text-2xl font-semibold">{product.price} ETB / {product.unit}</p>
-                <p>{t(product.availability === 'in_stock' ? 'home.inStock' : 'home.outOfStock')}</p>
+                <p>{t({ in_stock: 'home.inStock', out_of_stock: 'home.outOfStock', ask_shop: 'home.askShop' }[product.availability])}</p>
                 <Contact shop={shop} />
                 <ProductImage url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')} />
                 {product.description && <p className="whitespace-pre-wrap">{product.description}</p>}
@@ -59,7 +59,7 @@ export default function Catalog({ shop, product, products, q }) {
                 </form>
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.data.map(item => <li key={item.id} className="min-w-0 rounded-xl border border-stone-200 bg-white p-4">
                     <ListingCard product={item} heading="h3" href={`${shopPath}/products/${item.id}`} />
-                    <p>{t(item.availability === 'in_stock' ? 'home.inStock' : 'home.outOfStock')}</p>
+                    <p>{t({ in_stock: 'home.inStock', out_of_stock: 'home.outOfStock', ask_shop: 'home.askShop' }[item.availability])}</p>
                 </li>)}</ul>
                 {!products.data.length && <p>{t(q ? 'directory.noMatch' : 'home.noProducts')}</p>}
                 {products.last_page > 1 && <nav className="flex flex-wrap items-center justify-between gap-3">

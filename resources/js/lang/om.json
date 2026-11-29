@@ -102,6 +102,7 @@
         "tax": "Gibira daldalaa tokkoo tokkoo qindaa'ama."
     },
     "home": {
+        "askShop": "Suuqicha gaafadhu",
         "eyebrow": "Suuqii naannoo. Bittaa suuqii keessatti.",
         "title": "Waan barbaaddu naannoo keetti argadhu.",
         "intro": "Gatii fi argama oomishaalee suuqii ilaali. Odeeffannoo mirkaneeffachuuf suuqii qunnami; suuqii keessatti bitadhu.",
@@ -159,6 +160,10 @@
         "access_pending": "Seensi suuqii ammatti hin jiru. Galmee suuqota uummataa ilaaluun itti fufuu dandeessu."
     },
     "adminui": {
+        "receiving_yes": "Meeshaa simachuun hammatameera.",
+        "receiving_no": "Karoora kanaan meeshaa simachuun hin danda’amu.",
+        "sales_yes": "Gurgurtaan maallaqaa meeshaa gurguramu kan galmaa’e barbaada.",
+        "sales_no": "Gurgurtaan maallaqaa hin jiru.",
         "platform": "Suuqota waltajjii",
         "navigation": "Naanna’iinsa herregaa",
         "portal": "Seensa suuqii",

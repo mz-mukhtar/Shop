@@ -1,6 +1,6 @@
 # Domain contracts
 
-Date: 2026-11-15. These contracts describe implementation requirements, not completed functionality. P-01/P-02/P-06/P-07 were **approved 2026-11-15** by the EthioNext Shop Product Owner using their recommended contracts. The dated [ADR register](ARCHITECTURE_DECISIONS.md) owns approval status and supersedes older provisional wording below. P-04 was explicitly approved 2026-11-15 by Mahi Zeki Mukhtar, adopting Q-01/M-01/L-01/S-01/X-01 unchanged; policy `p04-2026-11-15`. P-03/P-05/P-08 remain unresolved. Source-prefix conventions: [overview](ARCHITECTURE_OVERVIEW.md).
+Date: 2026-11-15. These contracts describe implementation requirements, not completed functionality. P-01/P-02/P-06/P-07 were **approved 2026-11-15** by the EthioNext Shop Product Owner using their recommended contracts. The dated [ADR register](ARCHITECTURE_DECISIONS.md) owns approval status and supersedes older provisional wording below. P-04 was explicitly approved 2026-11-15 by Mahi Zeki Mukhtar, adopting Q-01/M-01/L-01/S-01/X-01 unchanged; policy `p04-2026-11-15`. P-03 status-only availability and P-05 customer returns are approved; stock corrections, opening stock and P-08 remain pending. Source-prefix conventions: [overview](ARCHITECTURE_OVERVIEW.md).
 
 ## T-01 — Tenant context and ownership
 
@@ -237,7 +237,7 @@ Independent MariaDB processes/connections must test: last available unit, multi-
 
 ## P-01 — Public publication and frontend payloads
 
-Isolation filters accepted; data minimization choice needs P-03, content fallback P-08.
+Isolation filters accepted; P-03 public status decisions were approved on 2026-11-29; catalog content fallback still needs P-08.
 
 - Shop must be active and `is_public_in_directory=true`; later also eligible for directory entitlement/expiry policy. Product must belong to that shop and `is_published_publicly=true`; later add product/category active/public readiness when those lifecycle fields exist.
 - Scope removal is limited to the explicit public query. Joins/aggregates constrain both parent and child tenant equality, so corrupted cross-shop FKs cannot leak another shop's stock/specifications.

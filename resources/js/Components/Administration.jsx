@@ -18,7 +18,8 @@ export function Errors({ form }) {
 export function PlanFields({ form, plans }) {
     const { timeZone } = usePage().props;
     const { t } = useTranslation();
-    return <><label className="block text-sm font-medium">{t('adminui.plan')}<select name="plan_id" required value={form.data.plan_id} onChange={e => form.setData('plan_id', e.target.value)} className="mt-2 block w-full rounded-lg border border-stone-300 p-3"><option value="">{t('adminui.select_plan')}</option>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {plan.max_users} {t('adminui.staff_slots')}</option>)}</select></label><Field name="ends_at" label="adminui.ends_at" type="datetime-local" value={form.data.ends_at ?? ''} onChange={e => form.setData('ends_at', e.target.value)} error={form.errors.ends_at} /><p className="text-xs text-stone-500">{timeZone}</p></>;
+    const selected = plans.find(plan => String(plan.id) === String(form.data.plan_id));
+    return <><label className="block text-sm font-medium">{t('adminui.plan')}<select name="plan_id" required value={form.data.plan_id} onChange={e => form.setData('plan_id', e.target.value)} className="mt-2 block w-full rounded-lg border border-stone-300 p-3"><option value="">{t('adminui.select_plan')}</option>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {plan.max_users} {t('adminui.staff_slots')}</option>)}</select></label>{selected && <p role="note">{t(selected.receiving ? 'adminui.receiving_yes' : 'adminui.receiving_no')} {t(selected.sales ? 'adminui.sales_yes' : 'adminui.sales_no')}</p>}<Field name="ends_at"  label="adminui.ends_at" type="datetime-local" value={form.data.ends_at ?? ''} onChange={e => form.setData('ends_at', e.target.value)} error={form.errors.ends_at} /><p className="text-xs text-stone-500">{timeZone}</p></>;
 }
 export function InvitationActions({ url }) {
     const { t } = useTranslation();

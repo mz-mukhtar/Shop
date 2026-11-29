@@ -87,24 +87,22 @@ class PublicDirectoryQuery
         return $this->published($items, $catalog)->select(['id', 'tenant_id', 'name', 'description', 'unit', 'selling_price', 'image_url'])
             ->when($catalog, fn ($query) => $query->addSelect('image_path'))
             ->when($inventory, fn ($query) => $query->addSelect('selling_price_minor'))
-            ->selectSub($this->stock($inventory), 'has_stock');
+            ->selectSub($this->stock($inventory, true), 'unresolved_stock')
+            ->when($inventory, fn ($q) => $q->selectSub($this->stock(true, false), 'has_stock'));
     }
 
-    private function stock(bool $hasInventorySchema): QueryBuilder
+    private function stock(bool $hasInventorySchema, bool $legacy): QueryBuilder
     {
         return DB::table('inventory_batch_items as stock')
             ->join('inventory_batches as batch', function (JoinClause $join): void {
                 $join->on('batch.id', '=', 'stock.batch_id')->on('batch.tenant_id', '=', 'stock.tenant_id');
             })
             ->whereColumn('stock.product_id', 'products.id')->whereColumn('stock.tenant_id', 'products.tenant_id')
-            ->where(function ($query) use ($hasInventorySchema): void {
-                if ($hasInventorySchema) {
-                    $query->where(fn ($posted) => $posted->where('batch.posting_status', 'posted')->whereNotNull('batch.available_at')->where('stock.stock_status', 'saleable')->where('stock.qty_remaining_milli', '>', 0))
-                        ->orWhere(fn ($legacy) => $legacy->where('batch.posting_status', 'legacy')->where('stock.stock_status', 'legacy')->where('stock.qty_remaining', '>', 0));
-                } else {
-                    $query->where('stock.qty_remaining', '>', 0);
-                }
-            })->selectRaw('1')->limit(1);
+            ->when($hasInventorySchema && $legacy, fn ($query) => $query->where('stock.stock_status', 'legacy'))
+            ->when($legacy, fn ($query) => $query->where('stock.qty_remaining', '>', 0),
+                fn ($query) => $query->where('batch.posting_status', 'posted')->whereNotNull('batch.available_at')
+                    ->where('stock.stock_status', 'saleable')->where('stock.qty_remaining_milli', '>', 0))
+            ->selectRaw('1')->limit(1);
     }
 
     private function shopData(Tenant $shop): array
@@ -130,7 +128,7 @@ class PublicDirectoryQuery
             'unit' => $product->unit,
             'price' => $product->selling_price_minor === null ? $product->selling_price : Exact::format((int) $product->selling_price_minor, 2),
             'image_url' => $product->image_path ? route('public.product-image', $product->id) : $this->image($product->image_url),
-            'availability' => $product->has_stock ? 'in_stock' : 'out_of_stock',
+            'availability' => $product->unresolved_stock ? 'ask_shop' : ($product->has_stock ? 'in_stock' : 'out_of_stock'),
         ];
     }
 

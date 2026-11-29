@@ -64,7 +64,7 @@ export default function Welcome({ shops, plans, stats, filters }) {
                             {shop.products.length ? <ul className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-3">{shop.products.map((product) => (
                                 <li key={product.id} className="min-w-0">
                                     <ListingCard product={product} href={`/shops/${shop.id}/products/${product.id}`} />
-                                    <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${product.availability === 'in_stock' ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600'}`}><span className="sr-only">{t('home.availability')}: </span>{t(product.availability === 'in_stock' ? 'home.inStock' : 'home.outOfStock')}</p>
+                                    <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${product.availability === 'in_stock' ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600'}`}><span className="sr-only">{t('home.availability')}: </span>{t({ in_stock: 'home.inStock', out_of_stock: 'home.outOfStock', ask_shop: 'home.askShop' }[product.availability])}</p>
                                 </li>
                             ))}</ul> : <p className="p-6 text-sm text-stone-500">{t('home.noProducts')}</p>}
                             {shop.product_count > shop.products.length && <p className="px-6 pb-5 text-xs text-stone-500"><Link href={`/shops/${shop.id}${filters.q && !shop.name.toLowerCase().includes(filters.q.toLowerCase()) ? '?q=' + encodeURIComponent(filters.q) : ''}`} className="inline-flex min-h-11 items-center underline">{t('directory.browse')} · {t('home.selection', { shown: shop.products.length, total: shop.product_count })}</Link></p>}

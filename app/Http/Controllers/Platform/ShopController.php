@@ -90,6 +90,10 @@ class ShopController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function plans(): array
     {
-        return SubscriptionPlan::query()->where('is_active', true)->orderBy('id')->limit(100)->get(['id', 'name', 'max_users', 'max_products'])->toArray();
+        return SubscriptionPlan::query()->where('is_active', true)->orderBy('id')->limit(100)->get(['id', 'name', 'max_users', 'max_products', 'features_json'])
+            ->map(fn (SubscriptionPlan $plan) => $plan->only(['id', 'name', 'max_users', 'max_products']) + [
+                'receiving' => ($plan->features_json['inventory_batches'] ?? false) === true,
+                'sales' => ($plan->features_json['walk_in_pos'] ?? false) === true,
+            ])->all();
     }
 }

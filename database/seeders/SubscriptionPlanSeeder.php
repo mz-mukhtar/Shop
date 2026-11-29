@@ -21,7 +21,7 @@ class SubscriptionPlanSeeder extends Seeder
                 'max_users' => 3,
                 'max_products' => 100,
                 'sort_order' => 1,
-                'features_json' => ['live_showcase' => true, 'walk_in_pos' => true, 'multi_language' => true],
+                'features_json' => ['live_showcase' => true, 'walk_in_pos' => true, 'multi_language' => true, 'inventory_batches' => true],
             ],
             [
                 'name' => 'Standard',

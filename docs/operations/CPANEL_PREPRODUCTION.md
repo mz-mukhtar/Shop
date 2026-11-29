@@ -178,7 +178,7 @@ Apply the additive `publish_working_hours` and `public_shop_contacts` migrations
 
 Before printing, confirm that `APP_URL` is the correct HTTPS origin for this particular deployment. Rebuild the configuration cache after changing it. Open a published product from an anonymous phone, check the displayed shop, price and unit, print a test label, and compare its decoded destination with the intended hostname. Keep preproduction labels with test fixtures. Print operational shelf labels only after the public production domain is verified and authorized. QR encoding happens inside the compiled app.
 
-Public availability retains the existing status-only rule, including legacy availability. P-03 acceptance is required to switch unresolved legacy stock to “Ask the shop”. P-08 remains open. The interface offers the three existing languages and displays the shop’s own catalog text as entered.
+Public availability uses the approved status-only P-03 policy. Unresolved legacy stock shows “Ask the shop”. P-08 remains open. The interface offers the three existing languages and displays the shop’s own catalog text as entered.
 
 ## Cash retail release
 
@@ -187,3 +187,5 @@ Take a coordinated database, protected configuration/key and private media backu
 In a restricted synthetic shop, receive two lots and sign in at a funded till. Sell across the lots and compare the receipt, payment, movements and close variance. Verify that a fresh shop starts in Two-person return mode. An owner can choose One person and grant a named shopkeeper in Shop Settings → Returns. Test revocation before funding a refund. Check Today in Addis Ababa, expense reversal, and the exported date interval. Only return valuation has P-05 approval. Stock-correction valuation and opening stock still need decisions. Preserve the original legacy records and audit gate.
 
 Rehearse recovery on a separate target using the same application release, restored database, protected key and private files. Compare original sales, allocations, cash, returns, expense entries and stock balances before enabling writes. Sign in using an authorized synthetic account, read an authenticated private photo and reconcile a closed drawer. Keep the provider checks and release approval in the deployment record.
+
+The Basic reference entitlement migration updates future assignments only. Verify one existing assignment retains its recorded snapshot and provision a disposable Basic shop to receive stock and complete a first cash sale.

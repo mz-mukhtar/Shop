@@ -41,7 +41,7 @@ class PublicDirectoryTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page->component('Welcome', true)
             ->has('shops.data', 1)->where('shops.data.0.name', 'Public shop')
             ->has('shops.data.0.products', 1)->where('shops.data.0.products.0.price', '125.50')
-            ->where('shops.data.0.products.0.availability', 'in_stock')->where('shops.data.0.products.0.image_url', null)
+            ->where('shops.data.0.products.0.availability', 'ask_shop')->where('shops.data.0.products.0.image_url', null)
             ->where('stats.shops', 1)->where('stats.products', 1)->has('plans', 1)->etc());
         $props = $response->viewData('page')['props'];
         $this->assertStringNotContainsString('"password":', json_encode($props, JSON_THROW_ON_ERROR));
