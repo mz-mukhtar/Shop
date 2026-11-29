@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Models\Supplier;
-use App\Models\Tenant;
 use App\Models\InventoryBatch;
+use App\Models\Supplier;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,9 +20,9 @@ class InventoryBatchFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'supplier_id' => Supplier::factory(),
-            'batch_code' => 'BATCH-' . fake()->unique()->numberBetween(1000, 99999),
+            'batch_code' => 'BATCH-'.fake()->unique()->numberBetween(1000, 99999),
             'received_date' => fake()->dateTimeBetween('-3 months', 'now'),
             'reference_no' => fake()->bothify('REF-####'),
             'transport_total' => 0,

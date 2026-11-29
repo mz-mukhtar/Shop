@@ -2,27 +2,71 @@
 
 namespace App\Support;
 
+use App\Exceptions\MissingTenantContext;
+use App\Models\Tenant;
+use App\Models\User;
+use App\TenantStatus;
+use App\UserRole;
+use Closure;
+
 class TenantContext
 {
-    protected static ?int $tenantId = null;
+    private ?int $tenantId = null;
 
-    public static function set(?int $tenantId): void
+    public function get(): ?int
     {
-        static::$tenantId = $tenantId;
+        return $this->tenantId;
     }
 
-    public static function get(): ?int
+    public function requireId(): int
     {
-        return static::$tenantId;
+        return $this->tenantId ?? throw new MissingTenantContext;
     }
 
-    public static function has(): bool
+    public function clear(): void
     {
-        return static::$tenantId !== null;
+        $this->tenantId = null;
     }
 
-    public static function forget(): void
+    /**
+     * Trusted provisioning/console/fixture boundary. HTTP callers use runForUser.
+     * Jobs must reauthorize actor/system authority before entering here.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public function runForTenant(Tenant $tenant, Closure $callback): mixed
     {
-        static::$tenantId = null;
+        if (! $tenant->exists) {
+            throw new MissingTenantContext;
+        }
+        $previous = $this->tenantId;
+        $this->tenantId = (int) $tenant->getKey();
+        try {
+            return $callback();
+        } finally {
+            $this->tenantId = $previous;
+        }
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public function runForUser(User $actor, Closure $callback): mixed
+    {
+        $account = User::query()->find($actor->getKey());
+        abort_unless($account && $account->email_verified_at !== null, 403);
+        $role = UserRole::tryFrom((string) $account->role);
+        abort_if($role === null || $role === UserRole::SuperAdmin || $account->tenant_id === null, 403);
+        abort_if(array_key_exists('is_active', $account->getAttributes()) && ! $account->is_active, 403);
+        $tenant = Tenant::query()->whereKey($account->tenant_id)->where('status', TenantStatus::Active->value)->first();
+        abort_unless($tenant, 403);
+
+        return $this->runForTenant($tenant, $callback);
     }
 }

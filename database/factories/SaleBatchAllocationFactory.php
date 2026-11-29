@@ -2,9 +2,10 @@
 
 namespace Database\Factories;
 
-use App\Models\SaleLine;
-use App\Models\Tenant;
+use App\Models\InventoryBatchItem;
 use App\Models\SaleBatchAllocation;
+use App\Models\SaleLine;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,9 +21,12 @@ class SaleBatchAllocationFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
-            'sale_line_id' => SaleLine::factory(),
-            'inventory_batch_item_id' => null,
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
+            'inventory_batch_item_id' => InventoryBatchItem::factory(),
+            'sale_line_id' => fn (array $attributes): int => SaleLine::factory()->create([
+                'product_id' => InventoryBatchItem::query()->findOrFail($attributes['inventory_batch_item_id'])->product_id,
+                'is_custom_item' => false,
+            ])->id,
             'qty_allocated' => 1,
             'unit_landed_cost' => 100,
             'unit_purchase_cost' => 100,

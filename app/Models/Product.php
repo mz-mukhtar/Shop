@@ -3,6 +3,10 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\InventoryQuery;
+use App\Support\Exact;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,8 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    /** @use HasFactory<\Database\Factories\ProductFactory> */
-    use HasFactory, BelongsToTenant;
+    /** @use HasFactory<ProductFactory> */
+    use BelongsToTenant, HasFactory;
 
     protected $fillable = [
         'tenant_id',
@@ -35,6 +39,8 @@ class Product extends Model
     {
         return [
             'selling_price' => 'decimal:2',
+            'archived_at' => 'datetime',
+            'lock_version' => 'integer',
             'parameters_json' => 'array',
             'is_published_publicly' => 'boolean',
         ];
@@ -60,37 +66,35 @@ class Product extends Model
         return $this->hasMany(SaleLine::class);
     }
 
-    /**
-     * Live on-hand quantity summed across all received batches for this product.
-     */
-    public function getLiveStockQuantityAttribute(): int
+    /** Exact private quantities. Legacy inventory must be reconciled first. */
+    public function getLiveStockQuantityAttribute(): string
     {
-        return (int) $this->batchItems()->sum('qty_remaining');
+        $balance = app(InventoryQuery::class)->balance($this);
+        abort_if($balance['legacy_pending'], 409, 'inventory.legacy_pending');
+
+        return Exact::quantityText($balance['quantity_milli'], $this->unit);
     }
 
-    /**
-     * On-hand stock value using the latest landed cost per batch item.
-     */
-    public function getLiveStockValueAttribute(): float
+    public function getLiveStockValueAttribute(): string
     {
-        return (float) $this->batchItems()->get()->sum(
-            fn (InventoryBatchItem $item): float => $item->qty_remaining * $item->landed_unit_cost
-        );
+        $balance = app(InventoryQuery::class)->balance($this, true);
+        abort_if($balance['legacy_pending'], 409, 'inventory.legacy_pending');
+
+        return Exact::format($balance['value_cost4'], 4);
     }
 
-    /**
-     * Show a low-stock badge when on-hand stock drops to the configured threshold.
-     */
     public function getIsLowStockAttribute(): bool
     {
-        return $this->live_stock_quantity > 0
-            && $this->live_stock_quantity <= $this->low_stock_threshold;
+        $balance = app(InventoryQuery::class)->balance($this);
+
+        return ! $balance['legacy_pending'] && $this->low_stock_threshold_milli !== null
+            && $balance['saleable_milli'] <= $this->low_stock_threshold_milli;
     }
 
     /**
      * Products are only visible on the public live showcase when published.
      */
-    public function scopePublished($query): \Illuminate\Database\Eloquent\Builder
+    public function scopePublished($query): Builder
     {
         return $query->where('is_published_publicly', true);
     }

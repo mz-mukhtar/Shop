@@ -3,24 +3,25 @@
 namespace App\Models\Concerns;
 
 use App\Support\TenantContext;
+use App\Support\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
-/**
- * Applies a global scope that limits results to the active tenant.
- * When no tenant is bound (for example on the public showcase) every row is visible.
- */
 trait BelongsToTenant
 {
     protected static function bootBelongsToTenant(): void
     {
         static::addGlobalScope('tenant', function (Builder $builder): void {
-            $tenantId = TenantContext::get();
-
-            if ($tenantId === null) {
-                return;
-            }
-
-            $builder->where($builder->getModel()->getTable().'.tenant_id', $tenantId);
+            $builder->where($builder->getModel()->qualifyColumn('tenant_id'), app(TenantContext::class)->requireId());
+        });
+        static::saving(function (Model $model): void {
+            app(TenantOwnership::class)->validate($model);
+        });
+        static::updating(function (Model $model): void {
+            app(TenantOwnership::class)->validate($model);
+        });
+        static::deleting(function (Model $model): void {
+            app(TenantOwnership::class)->assertOwned($model);
         });
     }
 }

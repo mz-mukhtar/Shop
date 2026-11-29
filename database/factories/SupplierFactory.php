@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\Tenant;
 use App\Models\Supplier;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,7 +19,7 @@ class SupplierFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'name' => fake()->company(),
             'contact_person' => fake()->name(),
             'phone' => fake()->numerify('09########'),

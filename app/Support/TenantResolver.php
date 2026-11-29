@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Tenant;
+use App\TenantStatus;
 
 class TenantResolver
 {

@@ -2,9 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\SubscriptionPlan;
+use App\Models\Tenant;
+use App\Support\PlanEligibility;
 use App\TaxMode;
 use App\TenantStatus;
-use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,6 +23,10 @@ class TenantFactory extends Factory
     {
         return [
             'name' => fake()->company(),
+            'plan_id' => SubscriptionPlan::factory()->state(['max_users' => 10, 'max_products' => 100, 'features_json' => array_fill_keys(PlanEligibility::FEATURES, true)]),
+            'assignment_starts_at' => now()->subMinute(),
+            'assignment_ends_at' => null,
+            'plan_snapshot_json' => ['schema_version' => 1, 'max_users' => 10, 'max_products' => 100, 'features' => array_fill_keys(PlanEligibility::FEATURES, true)],
             'slug' => fake()->unique()->slug(2),
             'logo' => null,
             'banner' => null,

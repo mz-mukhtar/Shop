@@ -1,58 +1,58 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# EthioNext Shop
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+EthioNext Shop is a multi-tenant retail management application for Ethiopian shops, with a public shop and product discovery directory. Purchases take place at the physical shop; online checkout and delivery are not implemented.
 
-## About Laravel
+## Current capabilities
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Password authentication, email verification, single-use recovery and invitations.
+- Platform-provisioned shops, activation/suspension, staff administration and six-role authorization.
+- Tenant-isolated catalog, categories, suppliers, private product images and metadata-only CSV imports/exports.
+- Manual subscription assignment, staff/product limits and publication eligibility.
+- Exact quantity/money utilities, supplier receiving, landed-cost component pools, batch stock, movement history and stock-count preparation/review.
+- React shop portal and public directory with English, Amharic and Afaan Oromo interface strings.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+**Phase 0 provides a locally verified release foundation for restricted cPanel preproduction.** Actual hosting verification is pending. Existing inventory conversion remains partially blocked. The tested legacy clone has 83 validated scalar conversions and 56 blocked audit cases (48 precision and eight batch-provenance cases). The original database has not been migrated. Counts cannot post adjustments. POS, returns/refunds, financial reporting and automated billing remain later work.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+P-01/P-02/P-04/P-06/P-07 are approved. P-03 public-stock privacy, P-05 adjustment/return valuation and P-08 catalog-content translation remain unresolved. Public responses expose availability, not exact stock or costs. See the [decision register](docs/architecture/ARCHITECTURE_DECISIONS.md) and [legacy cutover procedure](docs/operations/LEGACY_INVENTORY_CUTOVER.md).
 
-## Learning Laravel
+## Stack and requirements
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Laravel 13, Inertia 3, React 19, Tailwind CSS 4 and Vite 8. Use the committed Composer/npm lockfiles. The locked PHP minimum is 64-bit PHP 8.4.1 within PHP 8. Product image sanitization requires the configured ImageMagick CLI. Python 3, Docker and Chromium or Chrome serve the local test runners. [Local setup and runtime requirements](docs/development/SETUP.md)
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Development
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+Follow [SETUP.md](docs/development/SETUP.md) before running database commands. `composer setup` is dependency installation only. The explicit local initializer creates the environment and key for a new installation. Migration is separate. Preserve any existing `.env`, app key and data.
 
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+With dependencies installed and your isolated development environment configured, run:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+npm run dev
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Run `php artisan serve` in another terminal, or use the existing `composer run dev` workflow. `npm run build` produces frontend assets. Configuration comes from `.env.example` and `config/`; never commit actual environment files or credentials. Account mail deliberately fails closed with the default log mailer: configure a private SMTP sink or a verified provider.
 
-## Contributing
+## Verification
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+From the repository root, with installed dependencies:
 
-## Code of Conduct
+```bash
+composer test
+python3 tests/run-mariadb.py --order-by=random --random-order-seed=261115
+npm ci
+npm run build
+python3 tests/run-browser.py
+python3 tests/run-browser.py --split-document-root
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+The MariaDB runner requires an already available `mariadb:11.4` image; it never pulls an image. Both runners create disposable environments and stop their own services. The browser runner uses synthetic fixtures and private loopback SMTP; its captured credentials/artifacts must remain outside Git. Full prerequisites and safety guards are in [TESTING.md](docs/development/TESTING.md).
 
-## Security Vulnerabilities
+See the [current Phase 0 baseline](docs/development/TESTING.md#phase-0-verification-baseline) for exact pass/skip counts and the comparison results. The [GitHub Actions workflow](.github/workflows/phase-zero.yml) runs the checks after push or on pull requests. Deployment remains manual. The [cPanel runbook](docs/operations/CPANEL_PREPRODUCTION.md) covers packaging, restricted hosting and restore acceptance.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Engineering and operations
 
-## License
+- [Architecture overview](docs/architecture/ARCHITECTURE_OVERVIEW.md): current components and boundaries.
+- [Decisions](docs/architecture/ARCHITECTURE_DECISIONS.md), [domain contracts](docs/architecture/DOMAIN_CONTRACTS.md), [role matrix](docs/architecture/ROLE_PERMISSION_MATRIX.md): authoritative approvals and invariants.
+- [Database compatibility](docs/architecture/DATABASE_COMPATIBILITY.md), [MVP scope](docs/architecture/MVP_SCOPE.md), [reference reuse](docs/architecture/SHOPE_MARKET_REUSE_MATRIX.md).
+- [Migration runbook](docs/operations/DATABASE_MIGRATIONS.md), [legacy inventory cutover](docs/operations/LEGACY_INVENTORY_CUTOVER.md), [deployment readiness](docs/operations/DEPLOYMENT_READINESS.md).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Private operations require current enabled/verified identity, authorized tenant context, capability and plan checks. Platform privileges do not imply shop impersonation. Inventory values use exact component pools; no independent product stock counter is permitted. Raw SQL and bulk writes can bypass application safeguards and are not supported business entry points. Report suspected vulnerabilities privately to the project maintainers without posting tokens or customer data.

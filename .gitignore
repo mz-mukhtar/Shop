@@ -3,6 +3,8 @@
 .env
 .env.backup
 .env.production
+.env.*
+!.env.example
 .phpactor.json
 .phpunit.result.cache
 /.codex
@@ -25,3 +27,17 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local databases and journals; schema and PHP fixtures remain versioned.
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Dedicated test output, never application images or documentation.
+/coverage/
+/test-results/
+/release-artifacts/
+/tests/browser/artifacts/
+/tests/browser/profiles/
+__pycache__/

@@ -3,14 +3,16 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\Exact;
+use Database\Factories\InventoryBatchItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryBatchItem extends Model
 {
-    /** @use HasFactory<\Database\Factories\InventoryBatchItemFactory> */
-    use HasFactory, BelongsToTenant;
+    /** @use HasFactory<InventoryBatchItemFactory> */
+    use BelongsToTenant, HasFactory;
 
     protected $fillable = [
         'tenant_id',
@@ -39,6 +41,16 @@ class InventoryBatchItem extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $item): void {
+            abort_if($item->getRawOriginal('stock_status') !== 'legacy', 409, 'inventory.immutable');
+        });
+        static::deleting(function (self $item): void {
+            abort_if($item->stock_status !== 'legacy', 409, 'inventory.immutable');
+        });
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
@@ -54,19 +66,10 @@ class InventoryBatchItem extends Model
         return $this->belongsTo(Product::class);
     }
 
-    /**
-     * Suggested retail price for the product when the batch has a positive markup.
-     */
-    public function getSuggestedPriceAttribute(): float
+    /** Preserve only an exact historical suggested-price snapshot; do not invent a pricing policy. */
+    public function getSuggestedPriceAttribute(): ?string
     {
-        if ($this->suggested_selling_price > 0) {
-            return (float) $this->suggested_selling_price;
-        }
-
-        if ($this->batch === null || $this->batch->target_markup_percent <= 0) {
-            return (float) $this->landed_unit_cost;
-        }
-
-        return round((float) $this->landed_unit_cost * (1 + (float) $this->batch->target_markup_percent / 100), 2);
+        return $this->suggested_selling_price_minor === null ? null
+            : Exact::format((int) $this->suggested_selling_price_minor, 2);
     }
 }

@@ -3,8 +3,8 @@
 namespace Database\Factories;
 
 use App\Models\Sale;
-use App\Models\Tenant;
 use App\Models\SaleLine;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,7 +20,7 @@ class SaleLineFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'sale_id' => Sale::factory(),
             'product_id' => null,
             'description' => fake()->words(3, true),

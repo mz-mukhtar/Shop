@@ -15,7 +15,7 @@ class OtpMail extends Mailable
 
     public function __construct(
         private readonly OtpCode $otpCode,
-        private readonly string $plainCode,
+        public readonly string $plainCode,
     ) {}
 
     public function envelope(): Envelope
@@ -32,7 +32,7 @@ class OtpMail extends Mailable
             with: [
                 'otpCode' => $this->otpCode,
                 'plainCode' => $this->plainCode,
-                'expiresInMinutes' => $this->otpCode->expires_at->diffInMinutes(now()) ?: 10,
+                'expiresInMinutes' => max(1, (int) ceil(now()->diffInSeconds($this->otpCode->expires_at) / 60)),
             ],
         );
     }

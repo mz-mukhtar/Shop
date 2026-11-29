@@ -3,8 +3,8 @@
 namespace Database\Factories;
 
 use App\Models\Category;
-use App\Models\Tenant;
 use App\Models\Product;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,7 +20,7 @@ class ProductFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (): int => app(TenantContext::class)->requireId(),
             'category_id' => Category::factory(),
             'sku' => strtoupper(fake()->unique()->bothify('PRD-####')),
             'barcode' => fake()->numerify('200#########'),
