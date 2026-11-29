@@ -138,6 +138,31 @@ class AccountAuthenticationTest extends TestCase
         $this->assertNull($user->fresh()->email_verified_at);
     }
 
+    #[TestWith(['active', 'owner', true])]
+    #[TestWith(['denied', 'owner', false])]
+    #[TestWith(['unassigned', 'owner', false])]
+    #[TestWith(['plan_blocked', 'owner', false])]
+    #[TestWith(['expired', 'owner', true])]
+    #[TestWith(['expired', 'manager', false])]
+    public function test_account_entry_matches_workspace_permission(string $state, string $role, bool $canOpen): void
+    {
+        $tenant = Tenant::factory()->create();
+        if ($state === 'plan_blocked') {
+            $tenant->forceFill(['assignment_starts_at' => now()->addDay()])->save();
+        }
+        if ($state === 'expired') {
+            $tenant->forceFill(['assignment_ends_at' => now()->subSecond()])->save();
+        }
+        $actor = User::factory()->create(['role' => $role, 'tenant_id' => $state === 'unassigned' ? null : $tenant->id,
+            'permissions_json' => $state === 'denied' ? ['schema_version' => 1, 'denied' => ['shop.view']] : null]);
+        $this->withSession(['auth_version' => 1])->actingAs($actor)->get('/account')->assertInertia(fn (Assert $page) => $page
+            ->where('accessStatus', $state === 'denied' ? 'active' : $state)->where('shopUrl', $canOpen ? route('shop.home') : null));
+        $this->get('/shop')->assertStatus($canOpen ? 200 : 403);
+        if ($state === 'expired') {
+            $this->get('/shop/products/create')->assertForbidden();
+        }
+    }
+
     #[TestWith(['pending'])]
     #[TestWith(['suspended'])]
     public function test_account_setup_does_not_grant_access_to_inactive_tenants(string $status): void
@@ -145,7 +170,7 @@ class AccountAuthenticationTest extends TestCase
         $tenant = Tenant::factory()->create(['status' => $status]);
         $user = User::factory()->create(['tenant_id' => $tenant->id]);
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/account');
-        $this->get('/account')->assertOk();
+        $this->get('/account')->assertInertia(fn (Assert $page) => $page->where('accessStatus', $status)->where('shopUrl', null));
         Route::middleware(['web', 'auth', 'tenant'])->get('/_test/account-tenant', fn () => response()->json(['tenant' => app(TenantContext::class)->requireId()]));
         $this->get('/_test/account-tenant')->assertForbidden();
         $this->assertNull(app(TenantContext::class)->get());

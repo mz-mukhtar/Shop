@@ -13,23 +13,72 @@ export default function AccountLayout({ title, children, wide = false }) {
     useEffect(() => { document.documentElement.lang = locale; }, [locale]);
     useEffect(() => { if (operation) failure.current?.focus(); }, [operation, page.url, operationRetryAfter]);
     const operationError = operation && <div ref={failure} role="alert" tabIndex={-1} className="mb-5 break-words rounded-lg bg-red-50 p-4 text-sm text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-red-700"><p>{t(operation)}</p>{operationRetryAfter && <p className="mt-2">{t('authui.retry_after', { seconds: operationRetryAfter })}</p>}</div>;
+    const language = <label className="flex items-center gap-2 text-sm">{t('switcher.label')}
+        <select aria-label={t('home.language')} value={locale} onChange={e => changeLocale(e.target.value)} className="min-h-11 max-w-40 rounded-lg border border-stone-300 bg-white px-2">
+            <option value="en">English</option><option value="am">አማርኛ</option><option value="om">Afaan Oromo</option>
+        </select></label>;
+    const accountControls = <nav aria-label={t('authui.account')} className="flex flex-wrap gap-x-4 text-sm text-emerald-900">
+        <Link href={accountRoutes.account} className="inline-flex min-h-11 items-center underline">{t('authui.account')}</Link>
+        <Link href={accountRoutes.logout} method="post" as="button" className="min-h-11 underline">{t('authui.logout')}</Link>
+    </nav>;
     if (workspace) {
-        const links = <nav aria-label={t('adminui.navigation')} className="flex flex-col gap-1">{navigation.map(link => <Link key={link.url} href={link.url} aria-current={page.url.split('?')[0] === new URL(link.url, 'http://localhost').pathname ? 'page' : undefined} className="rounded-lg px-3 py-3 text-sm font-medium text-emerald-950 hover:bg-emerald-100 aria-[current=page]:bg-emerald-100">{t(link.label)}</Link>)}</nav>;
+        const primaryLabels = { 'adminui.portal': 'owner.home', 'catalogui.products': 'catalogui.products', 'inventory.title': 'owner.stock' };
+        const path = page.url.split('?')[0];
+        function isCurrent(link) {
+            const destination = new URL(link.url).pathname;
+            if (path === destination) return true;
+            if (link.label === 'adminui.portal') return false;
+            if (link.label === 'inventory.title' && /^\/shop\/(receipts|stock-counts|stock-movements)(\/|$)/.test(path)) return true;
+            return path.startsWith(destination + '/');
+        }
+        function navLink(link) {
+            return <Link key={link.url} href={link.url} aria-current={isCurrent(link) ? 'page' : undefined}
+                className="flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg px-1 text-center text-sm font-semibold text-emerald-950 hover:bg-emerald-50 aria-[current=page]:bg-emerald-100 lg:justify-start lg:px-3">
+                {t(primaryLabels[link.label] || link.label)}</Link>;
+        }
+        const secondary = navigation.filter(link => !primaryLabels[link.label]);
         return <div className="min-h-screen bg-stone-50 text-stone-900">
             <Head title={t(title)} />
             <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4">{t('catalogui.skip')}</a>
-            <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-stone-200 bg-white p-5 lg:flex"><Link href={accountRoutes.home} className="mb-8 text-xl font-semibold text-emerald-950">EthioNext Shop</Link><p className="mb-5 break-words text-sm text-stone-500">{workspace.name}</p>{links}<Link href={accountRoutes.home} className="mt-auto pt-8 text-sm text-emerald-800 underline">{t('authui.directory')}</Link></aside>
-            <div className="min-w-0 lg:ml-60"><header className="border-b border-stone-200 bg-white px-4 py-4 sm:px-8"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><button type="button" aria-haspopup="dialog" aria-controls="portal-drawer" onClick={() => drawer.current.showModal()} className="rounded-lg border border-stone-300 px-3 py-2 focus:outline-2 focus:outline-emerald-700 lg:hidden">{t('catalogui.menu')}</button><span className="break-words text-sm font-medium">{workspace.name}</span></div><label className="flex items-center gap-2 text-sm">{t('switcher.label')}<select aria-label={t('home.language')} value={locale} onChange={e => changeLocale(e.target.value)} className="max-w-36 rounded-lg border border-stone-300 bg-white p-2"><option value="en">English</option><option value="am">አማርኛ</option><option value="om">Afaan Oromo</option></select></label></div><nav aria-label={t('authui.account')} className="mt-3 flex flex-wrap items-center gap-4 text-sm"><span className="break-all text-stone-500">{account?.name}</span><Link href={accountRoutes.account} className="text-emerald-900 underline">{t('authui.account')}</Link><Link href={accountRoutes.logout} method="post" as="button" className="text-emerald-900 underline">{t('authui.logout')}</Link></nav></header>
-            <main id="main-content" className="mx-auto min-w-0 max-w-7xl px-4 py-8 sm:px-8"><div className="mb-6 text-sm text-stone-500">{t('adminui.portal')} / {t(title)}</div><section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-7"><h1 className="mb-6 text-2xl font-semibold tracking-tight text-emerald-950">{t(title)}</h1>{!operation && status && <p role="status" className="mb-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{t(status)}</p>}{operationError}{children}</section></main></div>
-            <dialog id="portal-drawer" ref={drawer} aria-label={t('adminui.navigation')} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-72 max-w-[calc(100%-2rem)] border-r border-stone-300 bg-white p-5 backdrop:bg-stone-900/40"><div className="mb-6 flex items-center justify-between gap-2"><span className="font-semibold">EthioNext Shop</span><button type="button" onClick={() => drawer.current.close()} className="rounded border px-3 py-2">{t('catalogui.close')}</button></div>{links}</dialog>
+            <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-stone-200 bg-white p-5 lg:flex">
+                <Link href={accountRoutes.home} className="mb-8 text-xl font-semibold text-emerald-950">EthioNext Shop</Link>
+                <nav aria-label={t('adminui.navigation')} className="flex flex-col gap-1">{navigation.map(navLink)}</nav>
+                <Link href={accountRoutes.home} className="mt-auto pt-6 text-sm text-emerald-800 underline">{t('authui.directory')}</Link>
+            </aside>
+            <div className="min-w-0 lg:ml-60">
+                <header className="flex items-center justify-between gap-6 border-b border-stone-200 bg-white px-4 py-3 sm:px-8">
+                    <span className="min-w-0 break-words font-semibold text-emerald-950">{workspace.name}</span>
+                    <div className="hidden shrink-0 items-center gap-5 lg:flex">{language}{accountControls}</div>
+                </header>
+                <main id="main-content" className="mx-auto min-w-0 max-w-6xl px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-8 lg:py-8">
+                    <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-7">
+                        <h1 className="mb-5 break-words text-2xl font-semibold tracking-tight text-emerald-950">{t(title)}</h1>
+                        {!operation && status && <p role="status" className="mb-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{t(status)}</p>}
+                        {operationError}{children}
+                    </section>
+                </main>
+            </div>
+            <nav aria-label={t('adminui.navigation')} className="fixed inset-x-0 bottom-0 z-10 flex items-stretch gap-1 border-t border-stone-300 bg-white px-2 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] lg:hidden">
+                {navigation.filter(link => primaryLabels[link.label]).map(navLink)}
+                <button type="button" aria-haspopup="dialog" aria-controls="portal-drawer" aria-current={secondary.some(isCurrent) ? 'page' : undefined}
+                    onClick={() => drawer.current.showModal()} className="min-h-11 flex-1 rounded-lg text-sm font-semibold text-emerald-950 aria-[current=page]:bg-emerald-100">{t('owner.more')}</button>
+            </nav>
+            <dialog id="portal-drawer" ref={drawer} aria-label={t('owner.more')} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-72 max-w-[calc(100%-2rem)] border-r border-stone-300 bg-white p-5 backdrop:bg-stone-900/40">
+                <div className="mb-5 flex items-center justify-between"><strong>{t('owner.more')}</strong><button onClick={() => drawer.current.close()} className="min-h-11 rounded-lg border px-3">{t('catalogui.close')}</button></div>
+                <nav className="mb-4 grid gap-1">{secondary.map(navLink)}</nav>{language}{accountControls}
+                <Link href={accountRoutes.home} className="inline-flex min-h-11 items-center text-sm underline">{t('authui.directory')}</Link>
+            </dialog>
         </div>;
     }
     return <div className="min-h-screen bg-stone-50 text-stone-900">
         <Head title={t(title)} />
         <header className="border-b border-stone-200 bg-white"><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-5">
             <Link href={accountRoutes.home} className="text-xl font-semibold text-emerald-950">EthioNext Shop</Link>
-            <label className="flex items-center gap-2 text-sm">{t('switcher.label')}<select aria-label={t('home.language')} value={locale} onChange={e => changeLocale(e.target.value)} className="rounded-lg border border-stone-300 bg-white p-2"><option value="en">English</option><option value="am">አማርኛ</option><option value="om">Afaan Oromo</option></select></label>
-        </div>{account && <nav aria-label={t('adminui.navigation')} className="mx-auto flex max-w-5xl flex-wrap gap-4 px-5 pb-4 text-sm text-emerald-900">{navigation.map(link => <Link key={link.url} href={link.url} className="underline">{t(link.label)}</Link>)}<Link href={accountRoutes.account} className="underline">{t('authui.account')}</Link><Link href={accountRoutes.logout} method="post" as="button" className="underline">{t('authui.logout')}</Link></nav>}</header>
+            {language}
+        </div>{account && <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 px-5">
+            {navigation.filter(link => link.label === 'adminui.platform').map(link => <Link key={link.url} href={link.url} className="text-sm text-emerald-900 underline">{t(link.label)}</Link>)}
+            {accountControls}
+        </div>}</header>
         <main className={`mx-auto ${wide ? 'max-w-5xl' : 'max-w-lg'} px-5 py-10 sm:py-16`}><section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"><h1 className="mb-6 text-2xl font-semibold tracking-tight text-emerald-950">{t(title)}</h1>
             {!operation && status && <p role="status" className="mb-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{t(status)}</p>}
             {operationError}

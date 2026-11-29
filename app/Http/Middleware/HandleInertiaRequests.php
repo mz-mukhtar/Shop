@@ -55,7 +55,7 @@ class HandleInertiaRequests extends Middleware
                     $links[] = ['label' => 'adminui.platform', 'url' => route('platform.shops.index')];
                 }
                 $tenant = $user->tenant;
-                if ($tenant && $tenant->status === 'active' && $user->role !== 'super_admin') {
+                if (! $request->routeIs('account.show') && $tenant && $tenant->status === 'active' && $user->role !== 'super_admin') {
                     $links = [...$links, ...app(TenantContext::class)->runForUser($user, function () use ($user, $access): array {
                         $navigation = [];
                         foreach (['shop.view' => ['adminui.portal', 'shop.home'], 'catalog.view' => ['catalogui.products', 'shop.products.index'], 'suppliers.view' => ['catalogui.suppliers', 'shop.suppliers.index'], 'inventory.view' => ['inventory.title', 'shop.inventory.index'], 'staff.view' => ['adminui.staff', 'shop.staff.index'], 'shop.settings.update' => ['adminui.settings', 'shop.settings']] as $capability => [$label, $route]) {

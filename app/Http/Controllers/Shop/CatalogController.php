@@ -11,6 +11,7 @@ use App\Services\CatalogCsv;
 use App\Services\CatalogPayload;
 use App\Services\CatalogService;
 use App\Services\ProductMedia;
+use App\Services\PublicDirectoryQuery;
 use App\Support\PlanEligibility;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,10 +37,14 @@ class CatalogController extends Controller
         }
         $tenant = Tenant::query()->findOrFail($context->requireId());
 
+        $used = $plans->productCount($tenant);
+
         return Inertia::render('Shop/Products/Index', [
             'products' => $query->orderBy($filters['sort'] ?? 'name', $filters['direction'] ?? 'asc')->orderBy('id')->paginate(20)->withQueryString()->through(fn (Product $product) => $payload->product($product)),
             'categories' => Category::query()->orderBy('name')->limit(500)->get(['id', 'name'])->map->only(['id', 'name']),
-            'filters' => $filters, 'permissions' => $this->permissions() + ['export' => $csv->canExport($request->user())], 'capacity' => Gate::allows('plans.view_assignment') ? ['used' => $plans->productCount($tenant), 'limit' => $tenant->plan_snapshot_json['max_products']] : null,
+            'atProductLimit' => $used >= $tenant->plan_snapshot_json['max_products'],
+            'shopBlocker' => app(PublicDirectoryQuery::class)->shopBlocker($tenant),
+            'filters' => $filters, 'permissions' => $this->permissions() + ['export' => $csv->canExport($request->user())], 'capacity' => Gate::allows('plans.view_assignment') ? ['used' => $used, 'limit' => $tenant->plan_snapshot_json['max_products']] : null,
             'routes' => ['index' => route('shop.products.index'), 'create' => route('shop.products.create'), 'import' => route('shop.imports.index'), 'export' => route('shop.imports.export')],
         ]);
     }
@@ -63,7 +68,50 @@ class CatalogController extends Controller
         Gate::authorize('view', $product);
         $product->load('category:id,name');
 
-        return Inertia::render('Shop/Products/Show', ['product' => $payload->product($product, true), 'permissions' => $this->permissions(), 'mediaAvailable' => $media->available(), 'indexUrl' => route('shop.products.index')]);
+        return Inertia::render('Shop/Products/Show', ['product' => $payload->product($product, true), 'listing' => $this->listing($product), 'permissions' => $this->permissions(), 'mediaAvailable' => $media->available(), 'indexUrl' => route('shop.products.index')]);
+    }
+
+    public function preview(Product $product, CatalogPayload $payload): Response
+    {
+        Gate::authorize('view', $product);
+        Gate::authorize('update', $product);
+
+        return Inertia::render('Shop/Products/Preview', [
+            'product' => [
+                'name' => $product->name, 'description' => $product->description, 'unit' => $product->unit,
+                'price' => $payload->price($product),
+                'image_url' => $payload->imageUrl($product),
+            ],
+            'listing' => $this->listing($product),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function listing(Product $product): array
+    {
+        $blocker = app(PublicDirectoryQuery::class)->shopBlocker($product->tenant);
+        $canPreview = Gate::allows('update', $product) && Gate::allows('view', $product);
+
+        return [
+            'published' => (bool) $product->is_published_publicly,
+            'archived' => $product->archived_at !== null,
+            'blocker' => $blocker,
+            'preview' => $canPreview ? route('shop.products.preview', $product) : null,
+            'details' => route('shop.products.show', $product),
+            'action' => $canPreview && ! $product->archived_at && Gate::allows('catalog.publish', $product) ? route('shop.products.publication', $product) : null,
+            'version' => $product->lock_version,
+            'settings' => $blocker === 'hidden_shop' && Gate::allows('shop.settings.update') && Gate::allows('shop.publish') ? route('shop.settings') : null,
+        ];
+    }
+
+    public function publication(Request $request, Product $product, CatalogService $catalog): RedirectResponse
+    {
+        Gate::authorize('update', $product);
+        Gate::authorize('catalog.publish', $product);
+        $data = $request->validate(['published' => ['required', 'boolean'], 'lock_version' => ['required', 'integer', 'min:1', 'max:4294967294']]);
+        $catalog->setPublication($request->user(), $product, (bool) $data['published'], (int) $data['lock_version']);
+
+        return redirect()->route('shop.products.show', $product)->with('status', 'catalogui.publication_saved');
     }
 
     public function store(CatalogRequest $request, CatalogService $catalog): RedirectResponse

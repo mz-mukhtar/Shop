@@ -22,14 +22,24 @@ class PortalController extends Controller
         Gate::authorize('shop.view');
         $tenant = Tenant::query()->findOrFail($context->requireId());
 
+        $count = $plans->productCount($tenant);
+        $canManage = Gate::allows('catalog.manage');
+        $atLimit = $count >= $tenant->plan_snapshot_json['max_products'];
+
         return Inertia::render('Shop/Home', ['shop' => $tenant->only(['name', 'status']), 'expired' => $plans->expired($tenant),
+            'actions' => [
+                'create' => $canManage && ! $atLimit ? route('shop.products.create') : null,
+                'receive' => Gate::allows('inventory.receive') && Gate::allows('costs.view') ? route('shop.receipts.create') : null,
+                'stock' => Gate::allows('inventory.view') ? route('shop.inventory.index') : null,
+            ],
+            'atProductLimit' => $canManage && $atLimit,
             'catalog' => Gate::allows('catalog.view') ? [
-                'products' => Product::query()->count(),
+                'products' => $count,
                 'published' => Product::query()->whereNull('archived_at')->where('is_published_publicly', true)->count(),
                 'categories' => Category::query()->whereNull('archived_at')->count(),
                 'url' => route('shop.products.index'),
             ] : null,
-            'capacity' => Gate::allows('plans.view_assignment') ? ['products' => $plans->productCount($tenant), 'product_limit' => $tenant->plan_snapshot_json['max_products'], 'staff' => $plans->staffCount($tenant), 'staff_limit' => $tenant->plan_snapshot_json['max_users']] : null]);
+            'capacity' => Gate::allows('plans.view_assignment') ? ['products' => $count, 'product_limit' => $tenant->plan_snapshot_json['max_products'], 'staff' => $plans->staffCount($tenant), 'staff_limit' => $tenant->plan_snapshot_json['max_users']] : null]);
     }
 
     public function edit(TenantContext $context): Response

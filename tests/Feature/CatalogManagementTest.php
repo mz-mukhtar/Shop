@@ -69,6 +69,60 @@ class CatalogManagementTest extends TestCase
         $this->get('/shop/products/create')->assertInertia(fn (Assert $page) => $page->component('Shop/Products/Form'));
     }
 
+    public function test_home_shortcuts_follow_capacity_and_receiving_permissions(): void
+    {
+        $owner = User::factory()->owner()->create(['permissions_json' => ['schema_version' => 1, 'denied' => ['costs.view']]]);
+        $this->signIn($owner)->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('actions.create', route('shop.products.create'))->where('actions.stock', route('shop.inventory.index'))
+            ->where('actions.receive', null)->where('atProductLimit', false));
+        $tenant = $owner->tenant;
+        $snapshot = $tenant->plan_snapshot_json;
+        $snapshot['max_products'] = 0;
+        $tenant->forceFill(['plan_snapshot_json' => $snapshot])->save();
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('actions.create', null)->where('atProductLimit', true));
+        $this->post('/shop/products', $this->data())->assertSessionHasErrors(['operation' => 'catalogui.capacity']);
+    }
+
+    public function test_private_preview_and_publication_follow_the_directory_and_product_version(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $this->signIn($owner)->post('/shop/products', $this->data(['selling_price' => '0']))->assertRedirect();
+        $product = DB::table('products')->where('tenant_id', $owner->tenant_id)->sole();
+        $path = '/shop/products/'.$product->id;
+        DB::table('products')->where('id', $product->id)->update(['image_url' => '/legacy/coffee.png']);
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('product.image_url', '/legacy/coffee.png'));
+        $this->get($path.'/preview')->assertInertia(fn (Assert $page) => $page->where('product.image_url', '/legacy/coffee.png')->component('Shop/Products/Preview')
+            ->has('product', 5)->where('product.price', '0.00')->where('listing.published', false));
+        $this->patch($path.'/publication', ['published' => true, 'lock_version' => 1])->assertRedirect($path);
+        $this->patchJson($path.'/publication', ['published' => false, 'lock_version' => 1])->assertConflict();
+        $this->patch($path, $this->data(['lock_version' => 2]))->assertRedirect($path);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('shops.data.0.products.0.name', 'Coffee'));
+        $tenant = $owner->tenant;
+        $tenant->update(['is_public_in_directory' => false]);
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('listing.published', true)
+            ->where('listing.blocker', 'hidden_shop')->where('listing.settings', route('shop.settings')));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('shops.data', 0));
+        $snapshot = $tenant->plan_snapshot_json;
+        $snapshot['features']['live_showcase'] = false;
+        $tenant->forceFill(['is_public_in_directory' => true, 'plan_snapshot_json' => $snapshot])->save();
+        $this->get($path.'/preview')->assertInertia(fn (Assert $page) => $page->where('listing.blocker', 'directory_plan')
+            ->where('listing.action', null)->where('listing.settings', null));
+        $this->patchJson($path.'/publication', ['published' => false, 'lock_version' => 3])->assertForbidden();
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('shops.data', 0));
+    }
+
+    public function test_staff_and_guests_cannot_preview_or_publish_directly(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $product = app(TenantContext::class)->runForUser($owner, fn () => Product::factory()->create());
+        $path = '/shop/products/'.$product->id;
+        $this->get($path.'/preview')->assertRedirect('/login');
+        $cashier = User::factory()->create(['role' => 'cashier', 'tenant_id' => $owner->tenant_id]);
+        $this->signIn($cashier)->get($path.'/preview')->assertForbidden();
+        $this->patchJson($path.'/publication', ['published' => true, 'lock_version' => 1])->assertForbidden();
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('listing.preview', null)->where('listing.action', null));
+    }
+
     public function test_identifiers_are_unique_across_both_columns_within_tenant_but_not_globally(): void
     {
         $a = User::factory()->owner()->create();
@@ -87,6 +141,9 @@ class CatalogManagementTest extends TestCase
         $b = User::factory()->owner()->create();
         [$category, $supplier, $product] = app(TenantContext::class)->runForUser($b, fn () => [Category::factory()->create(), Supplier::factory()->create(), Product::factory()->create()]);
         $this->signIn($a)->get('/shop/products/'.$product->id)->assertNotFound();
+        $this->get('/shop/products/'.$product->id.'/preview')->assertNotFound();
+        $this->get('/shop/products/'.$product->id.'/image')->assertNotFound();
+        $this->patchJson('/shop/products/'.$product->id.'/publication', ['published' => true, 'lock_version' => 1])->assertNotFound();
         $this->patchJson('/shop/categories/'.$category->id, ['name' => 'Intrusion', 'lock_version' => 1])->assertNotFound();
         $this->patchJson('/shop/suppliers/'.$supplier->id, ['name' => 'Intrusion', 'lock_version' => 1])->assertNotFound();
         $this->postJson('/shop/products', $this->data(['category_id' => $category->id]))->assertUnprocessable()->assertJsonValidationErrors('category_id');

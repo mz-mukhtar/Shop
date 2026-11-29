@@ -1,19 +1,28 @@
 import { Link, useForm } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from '../hooks/useTranslation';
 
 export const inputClass = 'w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 py-2.5 focus:outline-2 focus:outline-offset-2 focus:outline-emerald-700';
-export const buttonClass = 'inline-flex items-center justify-center rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-2 focus:outline-offset-2 focus:outline-emerald-700 disabled:opacity-50';
-export const quietClass = 'inline-flex items-center justify-center rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-medium text-emerald-950 hover:bg-stone-100 focus:outline-2 focus:outline-emerald-700 disabled:opacity-50';
+export const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-2 focus:outline-offset-2 focus:outline-emerald-700 disabled:opacity-50';
+export const quietClass = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-medium text-emerald-950 hover:bg-stone-100 focus:outline-2 focus:outline-emerald-700 disabled:opacity-50';
 
 export function Errors({ errors = {} }) {
     const { t } = useTranslation();
     return Object.keys(errors).length > 0 && <div role="alert" className="my-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"><ul className="list-inside list-disc space-y-1">{Object.entries(errors).map(([key, value]) => <li key={key}>{t(`catalogui.${key.split('.')[0]}`).startsWith('catalogui.') ? t('catalogui.field') : t(`catalogui.${key.split('.')[0]}`)}: {t(value.startsWith('catalogui.') || value.startsWith('adminui.') || value.startsWith('authui.') ? value : 'catalogui.invalid')}</li>)}</ul></div>;
 }
-export function Input({ name, label, form, type = 'text', multiline = false, ...props }) {
+export function Input({ name, label, form, type = 'text', multiline = false, children, hint, ...props }) {
     const { t } = useTranslation();
-    const Component = multiline ? 'textarea' : 'input';
-    return <label className="block min-w-0 text-sm font-medium">{t(label || `catalogui.${name}`)}<Component name={name} type={multiline ? undefined : type} value={form.data[name] ?? ''} onChange={e => form.setData(name, e.target.value)} aria-invalid={!!form.errors[name]} className={`${inputClass} mt-2`} {...props} />{form.errors[name] && <span role="alert" className="mt-1 block text-red-700">{t('catalogui.invalid')}</span>}</label>;
+    const id = useId();
+    const error = form.errors[name];
+    const Component = children ? 'select' : multiline ? 'textarea' : 'input';
+    return <div className="min-w-0">
+        <label htmlFor={id} className="block text-sm font-medium">{t(label || `catalogui.${name}`)}</label>
+        <Component id={id} name={name} type={Component === 'input' ? type : undefined}
+            value={form.data[name] ?? ''} onChange={e => form.setData(name, e.target.value)}
+            aria-invalid={!!error} aria-describedby={error || hint ? `${id}-help` : undefined} className={`${inputClass} mt-2`} {...props}>{children}</Component>
+        {(error || hint) && <p id={`${id}-help`} className={`mt-1 text-sm ${error ? 'text-red-800' : 'text-stone-600'}`}>
+            {t(error ? (error.startsWith('catalogui.') ? error : 'catalogui.invalid') : hint)}</p>}
+    </div>;
 }
 export function Pagination({ links = [] }) {
     const { t } = useTranslation();
@@ -43,5 +52,5 @@ export function ProductPicture({ src, name }) {
     const { t } = useTranslation();
     const [failed, setFailed] = useState(false);
     useEffect(() => { setFailed(false); }, [src]);
-    return src && !failed ? <img src={src} alt={name} className="h-full w-full object-contain" onError={() => setFailed(true)} /> : <span className="text-sm text-stone-500">{t('catalogui.no_image')}</span>;
+    return src && !failed ? <img src={src} referrerPolicy="no-referrer" alt={name} className="h-full w-full object-contain" onError={() => setFailed(true)} /> : <span className="text-sm text-stone-500">{t('catalogui.no_image')}</span>;
 }

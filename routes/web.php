@@ -80,6 +80,8 @@ Route::prefix('shop')->name('shop.')->middleware(['auth', 'verified', 'tenant'])
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store')->middleware('throttle:administration.write');
         Route::get('/{product}', 'show')->name('show');
+        Route::get('/{product}/preview', 'preview')->name('preview');
+        Route::patch('/{product}/publication', 'publication')->name('publication')->middleware('throttle:administration.write');
         Route::get('/{product}/edit', 'edit')->name('edit');
         Route::patch('/{product}', 'update')->name('update')->middleware('throttle:administration.write');
         Route::post('/{product}/lifecycle', 'lifecycle')->name('lifecycle')->middleware('throttle:administration.write');
