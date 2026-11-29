@@ -48,6 +48,7 @@ echo "Inventory browser fixture ready.\n";
 
 $retailShop = Tenant::factory()->create(['name' => 'Z Synthetic retail counter', 'slug' => 'cash-retail-fixture', 'plan_id' => $owner->tenant->plan_id]);
 $retailer = User::factory()->owner()->create(['tenant_id' => $retailShop->id, 'username' => 'cash-retail-owner', 'email' => 'cash-owner@example.test', 'password' => 'Retail-Owner-123']);
+User::factory()->create(['tenant_id' => $retailShop->id, 'name' => 'Counter shopkeeper', 'role' => 'storekeeper', 'email' => 'counter-returns@example.test', 'password' => 'Counter-Returns-123']);
 $retailer->tenant->update(['is_public_in_directory' => true, 'tax_mode' => 'none']);
 $cashFixture = $app->make(TenantContext::class)->runForUser($retailer, function () use ($retailer, $app): array {
     $item = $app->make(CatalogService::class)->product($retailer, ['name' => 'Counter coffee', 'sku' => 'POS-C', 'barcode' => 'POS-12345', 'unit' => 'pcs', 'selling_price' => '100.00', 'is_published_publicly' => true]);

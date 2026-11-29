@@ -65,11 +65,13 @@ class ReturnsController extends Controller
         $drawers = DB::table('cash_sessions')->where('cash_sessions.tenant_id', $user->tenant_id)
             ->join('cash_tills', 'cash_tills.id', '=', 'cash_sessions.till_id')->whereColumn('cash_sessions.tenant_id', 'cash_tills.tenant_id');
         $requestData = $record ? json_decode($record->request_data, true) : null;
+        $actors = $record ? $ledger->table('users')->whereIn('id', [$record->requester_id, $record->approver_id])->pluck('name', 'id') : collect();
         $funding = isset($requestData['session']) ? (clone $drawers)->where('cash_sessions.id', $requestData['session'])->first(['cash_tills.name', 'cash_sessions.closed_at']) : null;
 
         return Inertia::render('Shop/Returns/Index', ['history' => $list, 'reference' => $lookup, 'mode' => $record?->mode ?? $mode,
             'sale' => $sale ? ['id' => $sale->id, 'reference' => $sale->reference_no, 'lines' => $lines] : null,
             'record' => $record ? ['id' => $record->id, 'status' => $record->status, 'version' => $record->version, 'data' => $requestData, 'funding' => $funding, 'refund' => $record->refund_minor, 'tax' => $record->tax_minor,
+                'requester' => $actors->get($record->requester_id), 'approver' => $actors->get($record->approver_id),
                 'edit' => $user->id === (int) $record->requester_id && $record->status !== 'posted',
                 'approve' => $record->status === 'requested' && $service->eligible($user, $record->mode, true) && ($record->mode === 'one' || $user->id !== (int) $record->requester_id),
                 'post' => $record->status === 'approved' && $service->eligible($user, $record->mode, true) && $user->id === (int) $record->approver_id] : null,

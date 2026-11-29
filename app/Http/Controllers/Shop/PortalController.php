@@ -7,27 +7,32 @@ use App\Http\Requests\AdministrationRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Tenant;
+use App\Services\RetailLedger;
 use App\Services\ShopAdministration;
 use App\Support\PlanEligibility;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PortalController extends Controller
 {
-    public function index(TenantContext $context, PlanEligibility $plans): Response
+    public function index(Request $request, TenantContext $context, PlanEligibility $plans, RetailLedger $ledger): Response
     {
         Gate::authorize('shop.view');
         $tenant = Tenant::query()->findOrFail($context->requireId());
 
+        $scope = $ledger->scope($request->user());
         $count = $plans->productCount($tenant);
         $canManage = Gate::allows('catalog.manage');
         $atLimit = $count >= $tenant->plan_snapshot_json['max_products'];
 
         return Inertia::render('Shop/Home', ['shop' => $tenant->only(['name', 'status']), 'expired' => $plans->expired($tenant),
             'actions' => [
+                'sell' => Gate::allows('sales.view', $scope) && Gate::allows('sales.create', $scope) ? route('shop.sales.index') : null,
+                'today' => Gate::any(['reports.sales', 'reports.inventory', 'reports.financial']) ? route('shop.reports.index') : null,
                 'create' => $canManage && ! $atLimit ? route('shop.products.create') : null,
                 'receive' => Gate::allows('inventory.receive') && Gate::allows('costs.view') ? route('shop.receipts.create') : null,
                 'stock' => Gate::allows('inventory.view') ? route('shop.inventory.index') : null,

@@ -266,8 +266,14 @@ try {
     const returnUrl=await evaluate("document.querySelector('a[href*=\"/shop/returns?reference=\"]').href");
     await navigate('/shop/settings/returns','[name=mode]');
     await evaluate("document.querySelectorAll('main input[type=radio]')[1].click()");
+    await click('main input[type=checkbox]');
     await submit('main form'); await waitFor('document.querySelector("main [role=status]")');
-    await navigate(returnUrl,'[name=evidence]');
+    await send('Network.clearBrowserCookies');
+    await login('counter-returns@example.test','Counter-Returns-123');
+    await navigate('/shop/returns','[name=reference]');
+    await fill('[name=reference]', new URL(returnUrl).searchParams.get('reference'));
+    await submit('form:has([name=reference])');
+    await waitFor('document.querySelector("[name=evidence]")');
     await fill('main fieldset input[inputmode=decimal]','1');
     await evaluate("var selectDisposition=[...document.querySelectorAll('main select')].find(s=>[...s.options].some(o=>o.value==='resellable'));selectDisposition.value='resellable';selectDisposition.dispatchEvent(new Event('change',{bubbles:true}))");
     await fill('[name=reason]','Shelf return'); await fill('[name=evidence]','Inspected sealed coffee');
@@ -277,6 +283,9 @@ try {
     assert.ok(await evaluate('document.querySelector("main").innerText.includes("Refund drawer · Coffee counter")'));
     await screen('Return approval'); await button('Post return and settle refund');
     await waitFor('document.body.innerText.includes("Return posted")');
+    assert.ok(await evaluate("document.querySelector('main').innerText.includes('Approved by · Counter shopkeeper')"));
+    await send('Network.clearBrowserCookies');
+    await login('cash-owner@example.test','Retail-Owner-123');
     await navigate('/shop/sales','main details');
     await evaluate("[...document.querySelectorAll('main details')].find(d=>d.querySelector('summary').innerText.includes('300.00')).open=true");
     await evaluate("var closeForm=[...document.querySelectorAll('main form')].find(f=>f.querySelector('button').textContent==='Close till');closeForm.id='closing-form'");

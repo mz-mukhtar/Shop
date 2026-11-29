@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import AccountLayout, { Field, Submit } from '../../Components/AccountLayout';
 import { Errors } from '../../Components/Administration';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -16,6 +16,7 @@ const publicationSettings = [
 
 export default function Settings({ shop, action, canPublish, contactConfirmed }) {
     const { t } = useTranslation();
+    const staff = usePage().props.navigation.find(link => link.label === 'adminui.staff');
     const hours = Object.fromEntries(days.map((day, index) => [
         day, shop.working_hours?.[day] ?? (index < 5 ? shop.working_hours?.['Mon-Fri'] : '') ?? '',
     ]));
@@ -37,7 +38,12 @@ export default function Settings({ shop, action, canPublish, contactConfirmed })
     }
 
     return <AccountLayout title="adminui.settings" wide>
-        <a className="inline-flex min-h-11 items-center underline" href="/shop/settings/returns">{t('retail.approval_settings')}</a>
+        <nav className="mb-5 flex flex-wrap gap-2 border-b border-stone-200 pb-4">
+            <a className="market-action border" href="#profile">{t('owner.profile')}</a>
+            {staff && <Link className="market-action border" href={staff.url}>{t('adminui.staff')}</Link>}
+            <Link className="market-action border" href="/shop/settings/returns">{t('retail.approval_settings')}</Link>
+        </nav>
+        <h2 id="profile" className="mb-4 text-xl font-semibold">{t('owner.profile')}</h2>
         <form className="space-y-5" onSubmit={event => { event.preventDefault(); form.patch(action); }}>
             <Errors form={form} />
             {fields.map(([name, label]) => <Field key={name} name={name} label={label} required={name === 'name'}

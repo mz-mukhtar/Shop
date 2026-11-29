@@ -29,7 +29,7 @@ export default function ReceiptForm({ products, supplier, productSearch, supplie
         <div ref={summary} tabIndex={-1}><InventoryErrors errors={form.errors} /></div>
         <h2 className="text-lg font-semibold">{t('inventory.supplier')}</h2>
         <div className="grid gap-5 sm:grid-cols-2"><ReceiptLookup endpoint={supplierSearch} label="inventory.supplier" name="supplier_id" selected={selectedSupplier} value={form.data.supplier_id} error={form.errors.supplier_id}
-            onSelect={item => { setSupplier(item); form.setData('supplier_id',item?.id ?? ''); }} /><Input name="received_date" type="date" label="inventory.received_date" form={form} required /><Input name="reference_no" label="inventory.reference" form={form} maxLength={120} /><Input name="notes" label="inventory.notes" form={form} maxLength={2000} /></div>
+            onSelect={item => { setSupplier(item); form.setData('supplier_id',item?.id ?? ''); }} /><Input name="received_date" type="date" label="inventory.received_date" form={form} required /></div>
         <h2 className="text-lg font-semibold">{t('catalogui.products')}</h2>
         <div className="space-y-5">{form.data.lines.map((line, index) => <fieldset key={index} className="min-w-0 rounded-xl border border-stone-200 p-4"><legend className="px-2 font-medium">{t('inventory.line')} {index + 1}</legend><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <ReceiptLookup endpoint={productSearch} name={`lines.${index}.product_id`} label="catalogui.products" value={line.product_id}
@@ -43,6 +43,10 @@ export default function ReceiptForm({ products, supplier, productSearch, supplie
             <label className="flex items-center gap-3 text-sm"><input type="checkbox" name={`lines.${index}.zero_cost_acknowledged`} checked={line.zero_cost_acknowledged} onChange={event => update(index, { zero_cost_acknowledged: event.target.checked })} />{t('inventory.zero_ack')}</label>
         </div>{form.data.lines.length > 1 && <button type="button" className={`${quietClass} mt-4`} onClick={() => form.setData('lines', form.data.lines.filter((_, i) => i !== index))}>{t('catalogui.remove')}</button>}</fieldset>)}</div>
         <button type="button" className={quietClass} disabled={form.data.lines.length >= 100} onClick={() => form.setData('lines', [...form.data.lines, emptyLine()])}>{t('inventory.add_line')}</button>
+        <details className="rounded-xl border border-stone-200 px-3" open={form.errors.reference_no || form.errors.notes || draft?.notes || draft?.reference_no ? true : undefined}>
+            <summary className="min-h-11 cursor-pointer py-2 font-medium">{t('owner.optional')}</summary>
+            <div className="grid gap-3 pb-3 sm:grid-cols-2"><Input name="reference_no" label="inventory.reference" form={form} maxLength={120} /><Input name="notes" label="inventory.notes" form={form} maxLength={2000} /></div>
+        </details>
         <h2 className="text-lg font-semibold">{t('inventory.review')}</h2>
         <div className="grid gap-5 sm:grid-cols-2"><Input name="transport_total" label="inventory.transport" form={form} required inputMode="decimal" /><Input name="labor_total" label="inventory.labor" form={form} required inputMode="decimal" /></div>
         <p className="text-sm text-stone-600">{t('inventory.allocation_help')}</p><button disabled={form.processing} className={buttonClass}>{t(form.processing ? 'authui.working' : 'inventory.preview')}</button>

@@ -81,11 +81,11 @@ export default function Index(props) {
             <ActionForm path={path+'till.create'} label="retail.configure"><Field label="retail.till" name="name" required maxLength={80}/></ActionForm></details>}
         {props.canOpen && !session && !!tills.length && <ActionForm path={path+'cash.open'} label="retail.open"><label>{t('retail.till')}<select className={inputClass} name="till">{tills.map(till=><option key={till.id} value={till.id}>{till.name}</option>)}</select></label><Field label="retail.float" name="amount" inputMode="decimal" required /></ActionForm>}
         {session && props.canSell && <Checkout key={session} {...props} />}
-        {drawers?.data.map(s=><details key={s.id}><summary className="py-3 font-semibold">{t('retail.till')} #{s.till_id} · {t(s.closed_at?'retail.closed':'retail.opened')} · {s.balance} ETB</summary>
+        {drawers?.data.map(s=><details key={s.id}><summary className="py-3 font-semibold">{s.till_name} · {t(s.closed_at?'retail.closed':'retail.opened')} · {t('retail.expected')} · {s.balance} ETB</summary>
             <Link className={quietClass} href={path+s.id}>{t('retail.drawer_entries')}</Link>
             {!s.closed_at && props.canMove && ['cash.in','cash.out'].map(kind=><ActionForm recoverable key={kind} path={path+kind} fixed={{session:s.id}} label={kind==='cash.in'?'retail.in':'retail.out'}><Field label="retail.amount" name="amount" required inputMode="decimal" /><Field label="retail.reason" name="reason" required /></ActionForm>)}
             {!s.closed_at && props.canClose && <ActionForm path={path+'cash.close'} fixed={{session:s.id}} label="retail.close"><Field label="retail.counted" name="amount" required inputMode="decimal"/></ActionForm>}
-            {s.closed_at && <p>{t('retail.variance')} · {money(s.variance_minor)} ETB</p>}
+            {s.closed_at && <p>{t('retail.counted')} · {money(s.counted_minor)} ETB · {t('retail.variance')} · {s.variance_minor > 0 && '+'}{money(s.variance_minor)} ETB</p>}
             {s.closed_at && !s.reviewed_at && props.canReview && <ActionForm path={path+'cash.review'} label="retail.review" fixed={{session:s.id}} />}
         </details>)}<Pager page={drawers}/>
         {sales && <section><h2 className="font-semibold">{t('retail.history')}</h2>{sales.data.map(s=><p key={s.id}><Link className={quietClass} href={'/shop/sales/'+s.id}>{s.reference_no} · {money(s.total_minor)} ETB</Link></p>)}<Pager page={sales}/></section>}

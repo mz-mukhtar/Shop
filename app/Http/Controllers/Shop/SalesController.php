@@ -30,7 +30,9 @@ class SalesController extends Controller
         $sessions = $ledger->table('cash_sessions')->when($actor->role === 'cashier', fn ($q) => $q->where('user_id', $actor->id));
         $own = (clone $sessions)->whereNull('closed_at')->where('user_id', $actor->id)->first();
         $canSell = $can('sales.create') && $history;
-        $drawers = $cash ? (clone $sessions)->latest('id')->simplePaginate(15, ['id', 'till_id', 'user_id', 'closed_at', 'expected_minor', 'counted_minor', 'variance_minor', 'reviewed_at'], 'sessions')->through(fn ($s) => [...(array) $s, 'balance' => Exact::format($s->closed_at ? $s->expected_minor : $ledger->expected($s->id), 2)]) : null;
+        $drawers = $cash ? (clone $sessions)->select(['id', 'till_id', 'user_id', 'closed_at', 'expected_minor', 'counted_minor', 'variance_minor', 'reviewed_at'])
+            ->selectSub($ledger->table('cash_tills')->select('name')->whereColumn('id', 'cash_sessions.till_id'), 'till_name')
+            ->latest('id')->simplePaginate(15, ['*'], 'sessions')->through(fn ($s) => [...(array) $s, 'balance' => Exact::format($s->closed_at ? $s->expected_minor : $ledger->expected($s->id), 2)]) : null;
 
         return Inertia::render('Shop/Sales/Index', [
             'session' => $own?->id, 'scopeKey' => $actor->tenant_id.'-'.$actor->id, 'expired' => $expired, 'canSell' => $canSell,

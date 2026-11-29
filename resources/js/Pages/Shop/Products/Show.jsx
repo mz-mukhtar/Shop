@@ -32,6 +32,14 @@ export default function Show({ product, listing, permissions, mediaAvailable, in
         <div className="grid min-w-0 gap-5 md:grid-cols-2">
             <div className="space-y-4">
                 <ListingStatus listing={listing} />
+                {listing.preview && <Link href={listing.preview} className={buttonClass}>{t('owner.preview')}</Link>}
+                {listing.publicUrl && <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2"><button className={quietClass} onClick={copy}>{t('directory.copy')}</button>
+                    <Link className={quietClass} href={listing.labelUrl}>{t('directory.print')}</Link></div>
+                    {copyState && <p role="status">{t(copyState)}</p>}
+                    {copyState === 'directory.copyManual' && <input aria-label={t('directory.copy')} className={inputClass} readOnly value={listing.publicUrl} onFocus={e => e.target.select()} />}
+                </div>}
+                {listing.needsOrigin && <p>{t('directory.origin')}</p>}
                 {product.image_url && <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-stone-50">
                     <ProductPicture src={product.image_url} name={product.name} /></div>}
                 {!product.image_url && <p className="text-sm text-stone-600">{t(listing.preview && !listing.archived ? 'owner.no_photo' : 'catalogui.no_image')}</p>}
@@ -47,14 +55,7 @@ export default function Show({ product, listing, permissions, mediaAvailable, in
                         {product.image_url && <button type="button" disabled={image.processing} onClick={remove} className={quietClass}>{t('catalogui.remove_image')}</button>}
                     </div>
                 </form> : <p role="status">{t('catalogui.media_unavailable')}</p>)}
-                {listing.preview && <Link href={listing.preview} className={buttonClass}>{t('owner.preview')}</Link>}
-                {listing.publicUrl && <div className="space-y-2">
-                    <div className="flex flex-wrap gap-2"><button className={quietClass} onClick={copy}>{t('directory.copy')}</button>
-                    <Link className={quietClass} href={listing.labelUrl}>{t('directory.print')}</Link></div>
-                    {copyState && <p role="status">{t(copyState)}</p>}
-                    {copyState === 'directory.copyManual' && <input aria-label={t('directory.copy')} className={inputClass} readOnly value={listing.publicUrl} onFocus={e => e.target.select()} />}
-                </div>}
-                {listing.needsOrigin && <p>{t('directory.origin')}</p>}
+
             </div>
             <div className="min-w-0 space-y-4">
                 <dl className="grid grid-cols-[auto_1fr] gap-3 text-sm">

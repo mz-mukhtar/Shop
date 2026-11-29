@@ -63,7 +63,10 @@ async function screen(name){
  screens.push(name);
 }
 async function login(email,password){await navigate('/login','[name=password]');await fill('[name=email]',email);await fill('[name=password]',password);await submit();await waitFor('location.pathname.startsWith("/account") && !document.querySelector("[name=password]")');}
-async function logout(){await evaluate('document.querySelector("header nav button").click()');await waitFor('location.pathname==="/" && document.querySelector("#directory")');}
+async function logout(){
+ const visible = "[...document.querySelectorAll('[data-logout]')].find(button=>button.getClientRects().length)";
+ if (!await evaluate(visible+" !== undefined")) await evaluate("document.querySelector('[aria-controls=portal-drawer]').click()");
+ await evaluate(visible+".click()");await waitFor('location.pathname==="/" && document.querySelector("#directory")');}
 async function accept(email,password){const invitation=await message(email,'resetUrl');assert.equal(new URL(invitation).pathname,'/invitation');await navigate(invitation,'[name=password_confirmation]');await waitFor(`document.querySelector('[name=email]').value===${JSON.stringify(email)} && location.hash===''`);if(!screens.includes('Invitation'))await screen('Invitation');await fill('[name=password]',password);await fill('[name=password_confirmation]',password);await submit();await waitFor('location.pathname==="/login" && document.querySelector("[role=status]")');}
 async function verify(email){await waitFor('document.querySelector("[name=code]")');await submit('form');await waitFor('document.querySelector("[role=status]")');const code=await message(email,'code');await fill('[name=code]',code);await evaluate('document.querySelectorAll("form")[1].requestSubmit()');await waitFor('location.pathname==="/account" && !document.querySelector("[name=code]")');}
 async function api(path,method='GET',body=null){return evaluate(`(async()=>{const token=document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('=');const response=await fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:{Accept:'application/json','Content-Type':'application/json','X-XSRF-TOKEN':decodeURIComponent(token??'')},${body?'body:JSON.stringify('+JSON.stringify(body)+'),':''}credentials:'same-origin'});return response.status;})()`);}

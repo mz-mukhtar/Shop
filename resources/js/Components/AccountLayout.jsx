@@ -19,10 +19,18 @@ export default function AccountLayout({ title, children, wide = false }) {
         </select></label>;
     const accountControls = <nav aria-label={t('authui.account')} className="flex flex-wrap gap-x-4 text-sm text-emerald-900">
         <Link href={accountRoutes.account} className="inline-flex min-h-11 items-center underline">{t('authui.account')}</Link>
-        <Link href={accountRoutes.logout} method="post" as="button" className="min-h-11 underline">{t('authui.logout')}</Link>
+        <Link data-logout href={accountRoutes.logout} method="post" as="button" className="min-h-11 underline">{t('authui.logout')}</Link>
     </nav>;
     if (workspace) {
-        const primaryLabels = { 'adminui.portal': 'owner.home', 'catalogui.products': 'catalogui.products', 'inventory.title': 'owner.stock' };
+        const taskLabels = { 'adminui.portal': 'owner.home', 'catalogui.products': 'catalogui.products', 'inventory.title': 'owner.stock' };
+        const groups = [
+            ['owner.counter', ['retail.sales','retail.returns']],
+            ['owner.stock', ['inventory.title','catalogui.products','catalogui.categories','catalogui.suppliers']],
+            ['owner.people', ['retail.customers','adminui.staff']],
+            ['owner.money', ['retail.reports','retail.expenses']],
+            ['adminui.settings', ['adminui.settings']],
+        ];
+        const mobileLabels = ['adminui.portal', navigation.some(link => link.label === 'retail.sales') ? 'retail.sales' : 'catalogui.products', 'inventory.title'];
         const path = page.url.split('?')[0];
         function isCurrent(link) {
             const destination = new URL(link.url).pathname;
@@ -34,21 +42,27 @@ export default function AccountLayout({ title, children, wide = false }) {
         function navLink(link) {
             return <Link key={link.url} href={link.url} aria-current={isCurrent(link) ? 'page' : undefined}
                 className="flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg px-1 text-center text-sm font-semibold text-emerald-950 hover:bg-emerald-50 aria-[current=page]:bg-emerald-100 lg:justify-start lg:px-3">
-                {t(primaryLabels[link.label] || link.label)}</Link>;
+                {t(taskLabels[link.label] || link.label)}</Link>;
         }
-        const secondary = navigation.filter(link => !primaryLabels[link.label]);
-        return <div className="min-h-screen bg-stone-50 text-stone-900">
+        const secondary = navigation.filter(link => !mobileLabels.includes(link.label));
+        return <div className="workspace min-h-screen bg-[#f4f5ee] text-[#172e26]">
             <Head title={t(title)} />
             <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-4">{t('catalogui.skip')}</a>
-            <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-stone-200 bg-white p-5 lg:flex">
-                <Link href={accountRoutes.home} className="mb-8 text-xl font-semibold text-emerald-950">EthioNext Shop</Link>
-                <nav aria-label={t('adminui.navigation')} className="flex flex-col gap-1">{navigation.map(navLink)}</nav>
+            <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-stone-200 bg-white px-4 py-4 lg:flex">
+                <Link href={accountRoutes.home} className="mb-4 text-xl font-semibold text-emerald-950">EthioNext Shop</Link>
+                <nav aria-label={t('adminui.navigation')} className="flex flex-col gap-1">{navigation.filter(link => link.label === 'adminui.portal').map(navLink)}
+                    {groups.map(([label, entries]) => {
+                        const links = navigation.filter(link => entries.includes(link.label));
+                        return links.length > 0 && <div key={label} className="mt-3 border-t border-stone-200 pt-2">
+                            <p className="px-3 text-xs font-semibold text-stone-600">{t(label)}</p>{links.map(navLink)}
+                        </div>;
+                    })}</nav>
                 <Link href={accountRoutes.home} className="mt-auto pt-6 text-sm text-emerald-800 underline">{t('authui.directory')}</Link>
             </aside>
             <div className="min-w-0 lg:ml-60">
-                <header className="flex items-center justify-between gap-6 border-b border-stone-200 bg-white px-4 py-3 sm:px-8">
-                    <span className="min-w-0 break-words font-semibold text-emerald-950">{workspace.name}</span>
-                    <div className="hidden shrink-0 items-center gap-5 lg:flex">{language}{accountControls}</div>
+                <header className="flex items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 py-3 sm:px-8">
+                    <span className="min-w-0 wrap-anywhere font-semibold text-emerald-950">{workspace.name}</span>
+                    <div className="hidden shrink-0 items-center gapx-4 py-4 lg:flex">{language}{accountControls}</div>
                 </header>
                 <main id="main-content" className="mx-auto min-w-0 max-w-6xl px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-8 lg:py-8">
                     <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-7">
@@ -59,7 +73,7 @@ export default function AccountLayout({ title, children, wide = false }) {
                 </main>
             </div>
             <nav aria-label={t('adminui.navigation')} className="fixed inset-x-0 bottom-0 z-10 flex items-stretch gap-1 border-t border-stone-300 bg-white px-2 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] lg:hidden">
-                {navigation.filter(link => primaryLabels[link.label]).map(navLink)}
+                {navigation.filter(link => mobileLabels.includes(link.label)).map(navLink)}
                 <button type="button" aria-haspopup="dialog" aria-controls="portal-drawer" aria-current={secondary.some(isCurrent) ? 'page' : undefined}
                     onClick={() => drawer.current.showModal()} className="min-h-11 flex-1 rounded-lg text-sm font-semibold text-emerald-950 aria-[current=page]:bg-emerald-100">{t('owner.more')}</button>
             </nav>

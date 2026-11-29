@@ -450,6 +450,11 @@
         "review": "Review costs"
     },
     "owner": {
+        "counter": "Counter",
+        "people": "People",
+        "money": "Money",
+        "sell": "Make a sale",
+        "profile": "Public shop profile",
         "open": "Open my shop",
         "home": "Home",
         "stock": "Stock",
@@ -482,6 +487,8 @@
         "no_photo": "No photo yet. You can preview the listing without one."
     },
     "retail": {
+        "requester": "Requested by",
+        "approver": "Approved by",
         "money_recorded": "Recorded. Do not repeat the cash movement. Record",
         "money_uncertain": "Confirmation is pending. Check this submission before making another entry.",
         "check_submission": "Check submission status",
