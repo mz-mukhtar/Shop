@@ -80,7 +80,7 @@ class CatalogController extends Controller
         $url = $directory->canonicalUrl($product);
         abort_unless($url, 409, 'directory.origin');
 
-        return Inertia::render('Shop/Products/Label', ['name' => $product->name, 'url' => $url, 'back' => route('shop.products.show', $product)]);
+        return Inertia::render('Shop/Products/Label', ['name' => $product->name, 'shop' => $product->tenant->name, 'url' => $url, 'back' => route('shop.products.show', $product)]);
     }
 
     public function preview(Product $product, CatalogPayload $payload): Response

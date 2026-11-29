@@ -9,7 +9,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Auth\AccountLinks;
 use App\Services\ShopAdministration;
-use App\Support\PlanEligibility;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +35,7 @@ class ShopAdministrationTest extends TestCase
     /** @return array<string, mixed> */
     private function payload(): array
     {
-        $plan = SubscriptionPlan::factory()->create(['max_users' => 3, 'features_json' => array_fill_keys(PlanEligibility::FEATURES, true)]);
+        $plan = SubscriptionPlan::create(SubscriptionPlan::TIERS[0]);
 
         return ['name' => 'Approved shop', 'slug' => 'approved-shop', 'owner_name' => 'New Owner', 'owner_email' => 'owner@example.test', 'plan_id' => $plan->id, 'ends_at' => null, 'operation_key' => (string) Str::uuid(), 'current_password' => 'password'];
     }
@@ -146,7 +145,7 @@ class ShopAdministrationTest extends TestCase
         Mail::fake();
         SubscriptionPlan::query()->whereKey($data['plan_id'])->update(['is_active' => false]);
         $before = Tenant::query()->count();
-        $this->signIn($actor)->postJson('/platform/shops', $data)->assertConflict();
+        $this->signIn($actor)->postJson('/platform/shops', $data)->assertUnprocessable()->assertJsonValidationErrors('plan_id');
         $this->assertSame($before, Tenant::query()->count());
         $this->assertDatabaseCount('shop_provisionings', 0);
         $this->assertDatabaseMissing('users', ['email' => $data['owner_email']]);
@@ -194,13 +193,13 @@ class ShopAdministrationTest extends TestCase
     {
         $shop = Tenant::factory()->create();
         $owner = User::factory()->owner()->create(['tenant_id' => $shop->id]);
-        User::factory()->create(['tenant_id' => $shop->id]);
+        User::factory()->count(3)->create(['tenant_id' => $shop->id]);
         $platform = $this->platform();
-        $plan = SubscriptionPlan::factory()->create(['max_users' => 1]);
+        $plan = SubscriptionPlan::create(SubscriptionPlan::TIERS[0]);
         $this->signIn($platform)->post('/platform/shops/'.$shop->id.'/plan', ['plan_id' => $plan->id, 'current_password' => 'password'])->assertRedirect();
-        $this->assertSame(2, User::query()->where('tenant_id', $shop->id)->where('is_active', true)->count());
+        $this->assertSame(4, User::query()->where('tenant_id', $shop->id)->where('is_active', true)->count());
         $plan->update(['max_users' => 100]);
-        $this->assertSame(1, $shop->fresh()->plan_snapshot_json['max_users']);
+        $this->assertSame(3, $shop->fresh()->plan_snapshot_json['max_users']);
         $this->signIn($owner)->postJson('/shop/staff', ['name' => 'Denied', 'email' => 'over@example.test', 'role' => 'cashier', 'current_password' => 'password'])->assertConflict();
         $this->assertDatabaseMissing('users', ['email' => 'over@example.test']);
     }

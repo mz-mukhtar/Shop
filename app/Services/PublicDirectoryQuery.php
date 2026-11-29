@@ -57,8 +57,7 @@ class PublicDirectoryQuery
             'product_count' => $shop->products_count,
             'products' => $shop->products->map($this->productData(...))->all(),
         ]);
-        $plans = SubscriptionPlan::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')
-            ->limit(12)->get(['id', 'name', 'tagline', 'price_monthly'])
+        $plans = SubscriptionPlan::offered()
             ->map(fn (SubscriptionPlan $plan): array => ['id' => $plan->id, 'name' => $plan->name, 'tagline' => $plan->tagline, 'price' => $plan->price_monthly])->all();
 
         return ['filters' => ['q' => $search, 'category' => $category], 'shops' => $shops->toArray(), 'plans' => $plans, 'stats' => ['shops' => $shops->total(), 'products' => (int) $totals->products]];
@@ -114,7 +113,6 @@ class PublicDirectoryQuery
             'description' => $shop->description,
             'category' => $shop->category,
             'phone' => $shop->hasConfirmedContact() ? $this->phone($shop->phone) : null,
-            'email' => $shop->hasConfirmedContact() && filter_var($shop->email, FILTER_VALIDATE_EMAIL) ? $shop->email : null,
             'address' => $shop->address,
         ];
     }

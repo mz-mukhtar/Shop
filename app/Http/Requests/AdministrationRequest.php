@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\SubscriptionPlan;
 use App\Services\ShopAdministration;
 use App\Support\Capabilities;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,11 +29,11 @@ class AdministrationRequest extends FormRequest
     {
         $name = ['required', 'string', 'max:150'];
         $email = ['required', 'email:filter', 'max:254'];
-        $plan = ['required', 'integer', 'exists:subscription_plans,id'];
+        $plan = ['required', 'integer', Rule::in($this->routeIs('platform.shops.store', 'platform.shops.plan') ? SubscriptionPlan::offered()->modelKeys() : [])];
         $password = ['current_password' => ['required', 'string', 'current_password:web']];
         $ends = ['nullable', 'date', 'after:now'];
         $rules = match ($this->route()->getName()) {
-            'platform.shops.store' => ['operation_key' => ['required', 'uuid'], 'name' => $name, 'slug' => ['required', 'string', 'max:100', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/'], 'owner_name' => $name, 'owner_email' => $email, 'plan_id' => $plan, 'ends_at' => $ends, ...$password],
+            'platform.shops.store' => ['operation_key' => ['required', 'uuid'], 'name' => $name, 'address' => ['nullable', 'string', 'max:500'], 'slug' => ['nullable', 'string', 'max:100', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/'], 'owner_name' => $name, 'owner_email' => $email, 'plan_id' => $plan, 'ends_at' => $ends, ...$password],
             'platform.shops.plan' => ['plan_id' => $plan, 'ends_at' => $ends, ...$password],
             'platform.shops.status' => ['status' => ['required', Rule::in(['active', 'suspended'])], ...$password],
             'platform.shops.invitation', 'shop.staff.invitation' => ['action' => ['required', Rule::in(['resend', 'cancel'])], ...$password],
@@ -56,7 +57,7 @@ class AdministrationRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['*' => 'adminui.invalid_input', 'current_password.*' => 'adminui.password_required'];
+        return ['plan_id.in' => 'adminui.plan_required', '*' => 'adminui.invalid_input', 'current_password.*' => 'adminui.password_required'];
     }
 
     protected function getRedirectUrl(): string

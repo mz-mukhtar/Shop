@@ -40,8 +40,16 @@ class ShopAdministration
                 }
                 abort_if(User::query()->whereRaw('LOWER(email) = ?', [$data['owner_email']])->exists(), 409, 'adminui.email_taken');
                 $plan = SubscriptionPlan::query()->whereKey($data['plan_id'])->lockForUpdate()->firstOrFail();
-                abort_unless($plan->is_active && $plan->max_users >= 1, 409, 'adminui.plan_required');
-                $tenant = Tenant::query()->create(['name' => $data['name'], 'slug' => $data['slug'], 'description' => $data['description'] ?? null, 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null, 'address' => $data['address'] ?? null, 'status' => 'pending', 'is_public_in_directory' => false]);
+                abort_unless($plan->isOffered(), 409, 'adminui.plan_required');
+                $slug = $data['slug'] ?? null;
+                if (! $slug) {
+                    $base = substr(Str::slug($data['name']) ?: 'shop', 0, 60);
+                    $slug = rtrim($base, '-').'-'.strtolower($data['operation_key']);
+                    while (Tenant::where('slug', $slug)->exists()) {
+                        $slug = rtrim($base, '-').'-'.Str::uuid();
+                    }
+                }
+                $tenant = Tenant::query()->create(['name' => $data['name'], 'slug' => $slug, 'description' => $data['description'] ?? null, 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null, 'address' => $data['address'] ?? null, 'status' => 'pending', 'is_public_in_directory' => false]);
                 $this->assign($actor, $tenant, $plan, $data['ends_at'] ?? null);
                 $owner = new User;
                 $owner->forceFill(['name' => $data['owner_name'], 'email' => $data['owner_email'], 'tenant_id' => $tenant->id, 'role' => 'owner', 'password' => Str::random(80), 'is_active' => false, 'session_version' => 1, 'is_platform_admin' => false]);
@@ -65,7 +73,7 @@ class ShopAdministration
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             abort_unless($this->access->allows($actor, 'platform.plans.manage'), 403);
             $plan = SubscriptionPlan::query()->whereKey($planId)->lockForUpdate()->firstOrFail();
-            abort_unless($plan->is_active, 409, 'adminui.plan_required');
+            abort_unless($plan->isOffered(), 409, 'adminui.plan_required');
             $this->assign($actor, $tenant, $plan, $endsAt);
         }, 3);
     }

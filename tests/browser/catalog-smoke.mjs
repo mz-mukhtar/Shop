@@ -103,7 +103,7 @@ async function customerSees(name, destination = url, price = null) {
         await command('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true }, sessionId);
         for (let i = 0; i < 80; i++) {
             const { result } = await command('Runtime.evaluate', {
-                expression: price ? `document.querySelector('main h1') && document.querySelector('main h1').textContent === ${JSON.stringify(name)} && document.body.innerText.includes(${JSON.stringify(price)}) && !!document.querySelector('main a[href^="tel:"], main a[href^="mailto:"]') && document.documentElement.scrollWidth <= 360` : `document.querySelector('#directory') && [...document.querySelectorAll('#directory h4')].some(el => el.textContent === ${JSON.stringify(name)})`,
+                expression: price ? `document.querySelector('main h1') && document.querySelector('main h1').textContent === ${JSON.stringify(name)} && document.body.innerText.includes(${JSON.stringify(price)}) && !!document.querySelector('main a[href^="tel:"]') && document.documentElement.scrollWidth <= 360` : `document.querySelector('#directory') && [...document.querySelectorAll('#directory h4')].some(el => el.textContent === ${JSON.stringify(name)})`,
                 returnByValue: true,
             }, sessionId);
             if (result.type === 'boolean') return result.value;
@@ -114,7 +114,7 @@ async function customerSees(name, destination = url, price = null) {
 }
 async function api(path) { return evaluate(`fetch(${JSON.stringify(path)},{headers:{Accept:'application/json'}}).then(r=>r.status)`); }
 async function login(email, password) {
-    await navigate('/login', '[name=password]'); await fill('[name=email]', email); await fill('[name=password]', password); await submit('form'); await waitFor('location.pathname==="/account"');
+    await navigate('/login', '[name=password]'); await fill('[name=email]', email); await fill('[name=password]', password); await submit('form'); await waitFor('location.pathname==="/shop"');
 }
 try {
     await send('Page.enable'); await send('Runtime.enable'); await send('Network.clearBrowserCookies');
@@ -127,9 +127,6 @@ try {
     const mail = JSON.parse(await readFile(process.env.ETHIONEXT_BROWSER_MAILBOX, 'utf8'));
     await fill('[name=code]', mail.findLast(message => message.to === 'new-owner@example.test' && message.code).code);
     await submit('form:has([name=code])');
-    await waitFor('document.querySelector("main a[href$=\\"/shop\\"]")');
-    await screen('Open my shop');
-    await click('main a[href$="/shop"]');
     await waitFor('document.querySelector("main a[href$=\\"/products/create\\"]")');
     await screen('Shop portal');
     await evaluate('document.querySelector("[aria-controls=portal-drawer]").focus()');
@@ -171,14 +168,31 @@ try {
     if (process.env.ETHIONEXT_LABEL_ORIGIN) {
         await click('main a[href$="/label"]');
         await waitFor('document.querySelector("article svg")');
-        const fallback = await evaluate('document.querySelector("article p").textContent');
+        const fallback = await evaluate('document.querySelector("article p:last-child").textContent');
         assert.equal(new URL(fallback).origin, process.env.ETHIONEXT_LABEL_ORIGIN);
-        const pdf = await send('Page.printToPDF', { printBackground: true, displayHeaderFooter: false, paperWidth: 3.5, paperHeight: 5, marginTop: 0.1, marginBottom: 0.1, marginLeft: 0.1, marginRight: 0.1 });
+        const pdf = await send('Page.printToPDF', { printBackground: true, displayHeaderFooter: false, preferCSSPageSize: true, scale: 1 });
         const prefix = root + '/screenshots/shelf-label';
         await writeFile(prefix + '.pdf', Buffer.from(pdf.data, 'base64'));
+        const pageInfo = execFileSync('pdfinfo', [prefix + '.pdf'], { encoding: 'utf8' });
+        assert.match(pageInfo, /Pages:\s+1\b/);
+        assert.match(pageInfo, /Page size:.*A4/);
+        const labelWidth = await evaluate('document.querySelector("article").getBoundingClientRect().width');
+        assert.ok(Math.abs(labelWidth - 62 * 96 / 25.4) < 1);
         execFileSync('pdftoppm', ['-r', '200', '-png', prefix + '.pdf', prefix]);
         printedUrl = execFileSync('zbarimg', ['--quiet', '--raw', prefix + '-1.png'], { encoding: 'utf8' }).trim();
         assert.equal(printedUrl, fallback);
+        await send('Emulation.setEmulatedMedia', {media:'print'});
+        const dimensions = await evaluate(`(() => {
+            const label=document.querySelector('article'), qr=label.querySelector('svg');
+            label.querySelector('h1').textContent='በአዲስአበባ '+ 'የተጠበሰቡና'.repeat(18);
+            label.querySelector('p').textContent='Buna '+ 'Gabaakofii'.repeat(13);
+            return {fits:label.scrollWidth<=label.clientWidth, controls:getComputedStyle(document.querySelector('header')).display, qr:qr.getBoundingClientRect().width};
+        })()`);
+        assert.ok(dimensions.fits && dimensions.controls==='none' && Math.abs(dimensions.qr-34*96/25.4)<1);
+        const stress = await send('Page.printToPDF', {preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false});
+        await writeFile(prefix+'-long.pdf',Buffer.from(stress.data,'base64'));
+        assert.match(execFileSync('pdfinfo',[prefix+'-long.pdf'],{encoding:'utf8'}),/Pages:\s+1\b/);
+        await send('Emulation.setEmulatedMedia', {media:''});
         assert.ok(await customerSees('Browser Catalog Product', printedUrl, '89.25'));
         await navigate(productPath, '[name=image]');
     }
@@ -193,8 +207,10 @@ try {
     assert.equal(await customerSees('Browser Catalog Product'), false);
     await toggleShopListing();
     await publication('Unpublish', 'Unpublished');
+    if (printedUrl) assert.equal((await fetch(printedUrl)).status, 404);
     assert.equal(await customerSees('Browser Catalog Product'), false);
     await publication('Publish', 'Published to the directory');
+    if (printedUrl) assert.equal((await fetch(printedUrl)).status, 200);
     await navigate('/shop/categories', 'main h1'); await screen('Categories');
     await click('main section > button'); await waitFor('document.querySelector("dialog[open] [name=name]")');
     await fill('dialog[open] [name=name]', 'Browser Category'); await fill('dialog[open] [name=description]', 'Catalog category description'); await submit('dialog[open] form');

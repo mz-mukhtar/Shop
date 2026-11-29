@@ -3,7 +3,7 @@ import AccountLayout from '../../Components/AccountLayout';
 import { buttonClass } from '../../Components/Catalog';
 import { useTranslation } from '../../hooks/useTranslation';
 
-export default function Account({ accessStatus, shopUrl }) {
+export default function Account({ accessStatus, shopUrl, role }) {
     const { account, navigation } = usePage().props;
     const { t } = useTranslation();
     const platform = navigation.some(link => link.label === 'adminui.platform');
@@ -14,7 +14,7 @@ export default function Account({ accessStatus, shopUrl }) {
     };
     return <AccountLayout title="authui.account">
         <p className="break-words font-semibold">{account.name}</p>
-        <p className="mt-1 break-words text-sm text-stone-600">{account.email}</p>
+        <p className="mt-1 break-words text-sm text-stone-600">{account.email}</p><p className="text-sm">{t(platform ? 'adminui.platform' : 'adminui.role_'+role)}</p>
         {!platform && notices[accessStatus] && <p className="mt-5 rounded-lg bg-stone-100 p-4">{t(notices[accessStatus])}</p>}
         {shopUrl && <Link href={shopUrl} className={`${buttonClass} mt-6 w-full`}>{t('owner.open')}</Link>}
     </AccountLayout>;

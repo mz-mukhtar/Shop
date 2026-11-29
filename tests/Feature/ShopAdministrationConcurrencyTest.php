@@ -122,7 +122,7 @@ class ShopAdministrationConcurrencyTest extends TestCase
     public function test_concurrent_duplicate_provisioning_creates_one_shop_and_one_invitation(): void
     {
         $actor = User::factory()->superAdmin()->create(['is_platform_admin' => true]);
-        $plan = SubscriptionPlan::factory()->create(['max_users' => 3]);
+        $plan = SubscriptionPlan::create(SubscriptionPlan::TIERS[0]);
         $input = ['action' => 'provision', 'actor' => $actor->id, 'payload' => ['operation_key' => (string) Str::uuid(), 'name' => 'Race shop', 'slug' => 'race-shop', 'owner_name' => 'Owner', 'owner_email' => 'owner@example.test', 'plan_id' => $plan->id, 'ends_at' => null]];
         $results = $this->race([$input, $input]);
         $this->assertCount(2, array_filter($results, fn (array $result): bool => $result['ok']));

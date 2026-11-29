@@ -39,6 +39,7 @@ export default function Show({ product, listing, permissions, mediaAvailable, in
                     {copyState && <p role="status">{t(copyState)}</p>}
                     {copyState === 'directory.copyManual' && <input aria-label={t('directory.copy')} className={inputClass} readOnly value={listing.publicUrl} onFocus={e => e.target.select()} />}
                 </div>}
+                {listing.preview && !listing.archived && !listing.publicUrl && !listing.needsOrigin && <p>{t('work.label_block')}</p>}
                 {listing.needsOrigin && <p>{t('directory.origin')}</p>}
                 {product.image_url && <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-stone-50">
                     <ProductPicture src={product.image_url} name={product.name} /></div>}

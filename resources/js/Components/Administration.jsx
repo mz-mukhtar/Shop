@@ -8,12 +8,20 @@ export function useAdminForm(data) {
     return form;
 }
 export function Password({ form }) {
-    return <Field name="current_password" label="adminui.current_password" type="password" required autoComplete="current-password" value={form.data.current_password} onChange={e => form.setData('current_password', e.target.value)} error={form.errors.current_password} />;
+    const { t } = useTranslation();
+    const path = usePage().url;
+    const platform = path.startsWith('/platform');
+    return <div><Field name="current_password" label={platform ? "work.password" : "adminui.current_password"} type="password" required autoComplete="current-password" value={form.data.current_password} onChange={e => form.setData('current_password', e.target.value)} error={form.errors.current_password} />{path.startsWith('/platform/shops/create') && <p className="mt-1 text-sm">{t('work.confirm_help')}</p>}</div>;
 }
 export function Errors({ form }) {
     const { t } = useTranslation();
     const errors = Object.values(form.errors).flat();
     return errors.length > 0 && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{errors.map((error, index) => <p key={index}>{t(typeof error === 'string' && (error.startsWith('adminui.') || error.startsWith('authui.')) ? error : 'adminui.invalid_input')}</p>)}</div>;
+}
+export function PlanReadiness({ plans }) {
+    const { t } = useTranslation();
+    const missing = ['Basic','Standard','Business'].filter(name => !plans.some(plan => plan.name === name));
+    return missing.length > 0 && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3">{t('work.plan_setup',{tiers:missing.join(', ')})}</p>;
 }
 export function PlanFields({ form, plans }) {
     const { timeZone } = usePage().props;

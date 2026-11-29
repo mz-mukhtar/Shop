@@ -7,6 +7,8 @@ use App\Http\Requests\AdministrationRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Tenant;
+use App\Services\InventoryQuery;
+use App\Services\OwnerReports;
 use App\Services\RetailLedger;
 use App\Services\ShopAdministration;
 use App\Support\PlanEligibility;
@@ -19,17 +21,49 @@ use Inertia\Response;
 
 class PortalController extends Controller
 {
-    public function index(Request $request, TenantContext $context, PlanEligibility $plans, RetailLedger $ledger): Response
+    public function index(Request $request, TenantContext $context, PlanEligibility $plans, RetailLedger $ledger, OwnerReports $reports): Response
     {
         Gate::authorize('shop.view');
         $tenant = Tenant::query()->findOrFail($context->requireId());
 
         $scope = $ledger->scope($request->user());
+        $actor = $request->user();
+        if ($actor->role === 'cashier') {
+            $session = $ledger->table('cash_sessions')->where('user_id', $actor->id)->whereNull('closed_at')->first(['id']);
+            $cashAccess = $ledger->access->allows($actor, 'cash.session.open_close', $scope, true);
+            $history = Gate::allows('sales.view', $scope);
+
+            return Inertia::render('Shop/Shift', [
+                'open' => (bool) $session, 'canOpen' => Gate::allows('cash.session.open_close', $scope),
+                'freeTill' => ! $session && Gate::allows('cash.session.open_close', $scope)
+                    && $ledger->table('cash_tills')->whereNotIn('id', $ledger->table('cash_sessions')->whereNull('closed_at')->select('till_id'))->exists(),
+                'canClose' => $cashAccess && $session, 'canSell' => $history && Gate::allows('sales.create', $scope),
+                'expired' => $plans->expired($tenant), 'history' => $history,
+                'retained' => $session && $ledger->access->allows($actor, 'cash.entries.view', $scope, true)
+                    ? (int) $ledger->table('cash_entries')->where('session_id', $session->id)->where('kind', 'sale')->sum('amount_minor') : null,
+                'receipts' => $history ? $ledger->table('sales')->where('user_id', $actor->id)->whereNotNull('policy_version')->latest('id')->limit(5)->get(['id', 'reference_no', 'total_minor']) : [],
+            ]);
+        }
+        $metrics = [];
+        if (Gate::allows('reports.sales')) {
+            $period = $reports->snapshot($actor, []);
+            $data = $reports->data($actor, $period);
+            $metrics['net_sales'] = $data['totals']['net_sales'];
+            $metrics['sale_count'] = $data['records']->where('kind', 'sale')->count();
+        }
+        if (Gate::allows('cash.entries.view', $scope)) {
+            $metrics['open_drawers'] = $ledger->table('cash_sessions')->whereNull('closed_at')->count();
+        }
+        if (Gate::allows('inventory.view') && Product::whereNull('archived_at')->whereNotNull('low_stock_threshold_milli')->exists()) {
+            $metrics['low_stock'] = app(InventoryQuery::class)->lowStockIds()->count();
+        }
         $count = $plans->productCount($tenant);
         $canManage = Gate::allows('catalog.manage');
         $atLimit = $count >= $tenant->plan_snapshot_json['max_products'];
 
         return Inertia::render('Shop/Home', ['shop' => $tenant->only(['name', 'status']), 'expired' => $plans->expired($tenant),
+            'metrics' => $metrics,
+            'setup' => $actor->role === 'owner' && ! $ledger->table('sales')->whereNotNull('policy_version')->exists(),
             'actions' => [
                 'sell' => Gate::allows('sales.view', $scope) && Gate::allows('sales.create', $scope) ? route('shop.sales.index') : null,
                 'today' => Gate::any(['reports.sales', 'reports.inventory', 'reports.financial']) ? route('shop.reports.index') : null,

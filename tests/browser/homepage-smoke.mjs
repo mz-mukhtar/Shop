@@ -107,6 +107,12 @@ try {
         for (const language of ['am', 'om', 'en']) {
             await evaluate(`var input=document.querySelector('header select');input.value='${language}';input.dispatchEvent(new Event('change',{bubbles:true}))`);
             await waitFor(`document.documentElement.lang === '${language}'`);
+            const contact = await evaluate(`({tel:document.querySelector('a[href^="tel:"]').getAttribute('href'),draft:document.querySelector('a[href^="sms:"][href*="?"]').getAttribute('href'),plain:document.querySelector('a[href^="sms:"]:not([href*="?"])').getAttribute('href'),email:!!document.querySelector('a[href^="mailto:"]')})`);
+            assert.equal(contact.plain,contact.tel.replace('tel:','sms:'));
+            const message = new URL(contact.draft).searchParams.get('body');
+            assert.ok(message.includes('A Coffee Cooperative') && message.includes('Shelf coffee 15'));
+            if(language === 'am') assert.match(message, /[\u1200-\u137F]/);
+            assert.equal(contact.email,false);
             assert.ok(await evaluate('document.documentElement.scrollWidth <= 360 && !document.body.innerText.includes("directory.")'));
         }
         if (process.env.ETHIONEXT_BROWSER_ARTIFACTS) {

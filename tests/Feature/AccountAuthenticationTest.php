@@ -24,7 +24,7 @@ class AccountAuthenticationTest extends TestCase
         $user = User::factory()->create();
         $this->get('/login')->assertInertia(fn (Assert $page) => $page->component('Auth/Login'));
         $id = session()->getId();
-        $this->withSession(['url.intended' => 'https://attacker.invalid'])->post('/login', ['email' => ' '.strtoupper($user->email).' ', 'password' => 'password', 'role' => 'super_admin', 'tenant_id' => 999])->assertRedirect('/account');
+        $this->withSession(['url.intended' => 'https://attacker.invalid'])->post('/login', ['email' => ' '.strtoupper($user->email).' ', 'password' => 'password', 'role' => 'super_admin', 'tenant_id' => 999])->assertRedirect('/shop');
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($id, session()->getId());
         $this->assertSame(1, session('auth_version'));
@@ -54,7 +54,7 @@ class AccountAuthenticationTest extends TestCase
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors(['email' => 'authui.throttled']);
         $this->assertGuest();
         $this->travel(61)->seconds();
-        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/account');
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/shop');
         $this->assertAuthenticatedAs($user);
     }
 

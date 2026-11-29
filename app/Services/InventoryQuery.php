@@ -26,6 +26,17 @@ class InventoryQuery
             ->orderBy('batch_id')->orderBy('id')->when($lock, fn (Builder $query) => $query->lockForUpdate());
     }
 
+    public function lowStockIds(): \Illuminate\Database\Query\Builder
+    {
+        $products = Product::query()->select('id', 'low_stock_threshold_milli')->whereNull('archived_at')
+            ->whereNotNull('low_stock_threshold_milli')
+            ->whereDoesntHave('batchItems', fn ($q) => $q->where('stock_status', 'legacy')->where('qty_remaining', '>', 0))
+            ->withSum(['batchItems as available' => fn ($q) => $q->where('stock_status', 'saleable')
+                ->whereHas('batch', fn ($b) => $b->where('posting_status', 'posted')->whereNotNull('available_at'))], 'qty_remaining_milli');
+
+        return DB::query()->fromSub($products, 'balances')->whereRaw('COALESCE(available,0) <= low_stock_threshold_milli')->select('id');
+    }
+
     /** @return array<string,int|string|bool> */
     public function balance(Product $product, bool $costs = false): array
     {

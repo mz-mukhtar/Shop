@@ -19,8 +19,11 @@ class InventoryController extends Controller
     public function index(Request $request): Response
     {
         Gate::authorize('inventory.view');
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $filters = $request->validate(['low' => 'nullable|boolean', 'search' => ['nullable', 'string', 'max:100']]);
         $query = Product::query()->when($filters['search'] ?? null, fn (Builder $q, string $term) => $q->where(fn (Builder $search) => $search->whereLike('name', '%'.$term.'%')->orWhereLike('sku', '%'.$term.'%')));
+        if ($request->boolean('low')) {
+            $query->whereIn('id', app(InventoryQuery::class)->lowStockIds());
+        }
         $posted = fn (Builder $q) => $q->whereHas('batch', fn (Builder $batch) => $batch->where('posting_status', 'posted')->whereNotNull('available_at'));
         $query->withSum(['batchItems as on_hand_milli' => $posted], 'qty_remaining_milli')
             ->withSum(['batchItems as available_milli' => fn (Builder $q) => $posted($q)->where('stock_status', 'saleable')], 'qty_remaining_milli')

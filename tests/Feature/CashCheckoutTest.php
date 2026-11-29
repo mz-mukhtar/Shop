@@ -31,6 +31,8 @@ class CashCheckoutTest extends TestCase
         $this->assertDatabaseHas('sales', ['total_minor' => 30000, 'total_cogs_minor' => 13000, 'gross_profit_minor' => 17000]);
         $this->assertDatabaseHas('cash_payments', ['change_minor' => 5000, 'retained_minor' => 30000]);
         $this->assertDatabaseCount('sale_batch_allocations', 2);
+        $this->get('/shop')->assertInertia(fn ($page) => $page->component('Shop/Shift')->where('open', true)
+            ->where('retained', 30000)->has('receipts', 1)->where('receipts.0.id', $id)->missing('receipts.0.total_cogs_minor'));
         $this->assertSame(2000, (int) DB::table('inventory_batch_items')->sum('qty_remaining_milli'));
         $this->assertSame(1000000, (int) DB::table('inventory_batch_items')->sum('purchase_remaining_cost4'));
         $close = ['session' => $session, 'amount' => '399', 'operation_key' => (string) Str::uuid()];
@@ -39,6 +41,7 @@ class CashCheckoutTest extends TestCase
         $this->postJson('/shop/sales/quote', $cart)->assertUnprocessable();
         $other = User::factory()->create(['tenant_id' => $owner->tenant_id, 'role' => 'cashier']);
         $this->loginAs($other);
+        $this->get('/shop')->assertInertia(fn ($page) => $page->where('open', false)->where('retained', null)->has('receipts', 0));
         $this->getJson('/shop/sales/drawer/'.$session)->assertForbidden();
         $this->getJson('/shop/sales/'.$id)->assertForbidden();
         $this->postJson('/shop/sales/drawer/cash.close', $close)->assertForbidden();

@@ -78,7 +78,7 @@ async function jsonPost(path, payload) {
     return evaluate(`fetch(${JSON.stringify(path)}, {method:'POST',headers:{Accept:'application/json','Content-Type':'application/json','X-XSRF-TOKEN':decodeURIComponent(document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN=')).slice(11))},body:JSON.stringify(${JSON.stringify(payload)})}).then(r=>r.status)`);
 }
 async function login(email, password) {
-    await navigate('/login', '[name=password]'); await fill('[name=email]', email); await fill('[name=password]', password); await submit('form'); await waitFor('location.pathname==="/account"');
+    await navigate('/login', '[name=password]'); await fill('[name=email]', email); await fill('[name=password]', password); await submit('form'); await waitFor('location.pathname==="/shop"');
 }
 const inventory = JSON.parse(await readFile(`${root}/inventory-info.json`, 'utf8'));
 const select = async (selector, value) => {
@@ -201,7 +201,7 @@ try {
     const counter=JSON.parse(await readFile(root+'/cash-fixture.json','utf8'));
     if (process.env.ETHIONEXT_LABEL_ORIGIN) {
         await navigate('/shop/products/'+counter.product+'/label','article svg');
-        const {data}=await send('Page.printToPDF',{printBackground:true,displayHeaderFooter:false,paperWidth:3.5,paperHeight:5});
+        const {data}=await send('Page.printToPDF',{printBackground:true,displayHeaderFooter:false,preferCSSPageSize:true,scale:1});
         const file=root+'/screenshots/counter-label';
         await writeFile(file+'.pdf',Buffer.from(data,'base64'));
         execFileSync('pdftoppm',['-r','200','-png',file+'.pdf',file]);

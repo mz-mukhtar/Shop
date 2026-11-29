@@ -52,7 +52,7 @@ class HandleInertiaRequests extends Middleware
                 'accountRoutes' => ['login' => route('login'), 'account' => route('account.show'), 'verification' => route('verification.notice')],
             ];
         }
-        if ($request->is('shop', 'shop/*', 'platform/*')) {
+        if ($request->is('platform', 'shop', 'shop/*', 'platform/*')) {
             Inertia::encryptHistory();
         }
 

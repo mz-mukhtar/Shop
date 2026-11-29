@@ -51,6 +51,12 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/invitation', [InvitationController::class, 'show'])->name('invitation.show');
     Route::post('/invitation', [InvitationController::class, 'store'])->middleware('throttle:account.reset')->name('invitation.accept');
 });
+Route::middleware(['auth', 'verified', 'platform', 'can:platform.tenants.manage'])->prefix('platform')->name('platform.')->group(function (): void {
+    Route::get('/', [ShopController::class, 'overview'])->name('overview');
+    Route::get('/plans', [ShopController::class, 'tiers'])->name('plans');
+    Route::get('/activity', [ShopController::class, 'activity'])->name('activity');
+});
+
 Route::prefix('platform/shops')->name('platform.shops.')->middleware(['auth', 'verified', 'platform', 'can:platform.tenants.manage'])->group(function (): void {
     Route::get('/', [ShopController::class, 'index'])->name('index');
     Route::get('/create', [ShopController::class, 'create'])->name('create');

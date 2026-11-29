@@ -9,9 +9,9 @@ export default function Shops({ shops, filters }) {
     return <AccountLayout title="adminui.platform" wide>
         <form action={path} role="search" className="grid grid-cols-2 items-end gap-2 rounded-xl bg-[#e9f0e4] p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
             <label className="col-span-2 lg:col-span-1">{t('adminui.shop_name')}<input type="search" name="q" defaultValue={filters.q} maxLength={100} className="market-input"/></label>
-            {[['status','adminui.shop_status',['active','pending','suspended']],['readiness','adminui.readiness',['owner_verified','awaiting_owner','expired_plan']]].map(([name,label,values]) =>
+            {[['status','adminui.shop_status',['active','pending','suspended']],['readiness','adminui.readiness',['owner_verified','awaiting_owner','expired_plan','invited','failed','expiring']]].map(([name,label,values]) =>
                 <label className="min-w-0 text-sm" key={name}>{t(label)}<select className="market-input" name={name} defaultValue={filters[name] ?? ''}>
-                    <option value="">{t('adminui.all')}</option>{values.map(value => <option key={value} value={value}>{t('adminui.'+value)}</option>)}
+                    <option value="">{t('adminui.all')}</option>{values.map(value => <option key={value} value={value}>{t((['invited','failed','expiring'].includes(value)?'work.':'adminui.')+value)}</option>)}
                 </select></label>)}
             <button className="market-action col-span-2 bg-emerald-950 text-white lg:col-span-1">{t('directory.find')}</button>
         </form>

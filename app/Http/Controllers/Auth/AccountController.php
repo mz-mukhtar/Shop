@@ -7,6 +7,7 @@ use App\OtpPurpose;
 use App\Services\OtpService;
 use App\Support\PlanEligibility;
 use App\Support\TenantContext;
+use App\Support\WorkspaceLanding;
 use App\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class AccountController extends Controller
 
         return Inertia::render('Auth/Account', [
             'accessStatus' => $status,
+            'role' => $actor->role,
             'shopUrl' => $canOpen ? route('shop.home') : null,
         ]);
     }
@@ -44,7 +46,7 @@ class AccountController extends Controller
     public function verification(Request $request): Response|RedirectResponse
     {
         if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->route('account.show');
+            return app(WorkspaceLanding::class)->redirect($request);
         }
         Inertia::encryptHistory();
 
@@ -68,6 +70,8 @@ class AccountController extends Controller
             return redirect()->route('verification.notice')->withErrors(['code' => 'authui.invalid_code']);
         }
 
-        return redirect()->route('account.show')->with('status', 'authui.verified');
+        $request->user()->refresh();
+
+        return app(WorkspaceLanding::class)->redirect($request)->with('status', 'authui.verified');
     }
 }

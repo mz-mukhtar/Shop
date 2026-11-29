@@ -20,13 +20,56 @@ use Inertia\Response;
 
 class ShopController extends Controller
 {
+    private function invitations(bool $failed = false): \Illuminate\Database\Query\Builder
+    {
+        $query = DB::table('staff_invitations as i')->whereColumn('i.tenant_id', 'tenants.id')
+            ->where('i.role', 'owner')->where('i.status', 'pending');
+        if ($failed) {
+            $query->join('account_links as l', function ($join): void {
+                $join->on('l.tenant_id', '=', 'i.tenant_id')->on('l.user_id', '=', 'i.user_id')
+                    ->on('l.expires_at', '=', 'i.expires_at')->where('l.purpose', 'invite')->where('l.delivery_status', 'failed');
+            });
+        }
+
+        return $query;
+    }
+
+    public function overview(): Response
+    {
+        Gate::authorize('viewAny', Tenant::class);
+        $states = Tenant::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return Inertia::render('Platform/Overview', ['counts' => [
+            'total' => $states->sum(), 'active' => (int) $states->get('active'), 'pending' => (int) $states->get('pending'),
+            'suspended' => (int) $states->get('suspended'), 'invited' => Tenant::whereExists($this->invitations())->count(),
+            'failed' => Tenant::whereExists($this->invitations(true))->count(),
+            'expiring' => Tenant::where('assignment_ends_at', '>', now())->where('assignment_ends_at', '<=', now()->addDays(30))->count(),
+        ]]);
+    }
+
+    public function tiers(): Response
+    {
+        Gate::authorize('platform.plans.manage');
+
+        return Inertia::render('Platform/Plans', ['plans' => $this->plans()]);
+    }
+
+    public function activity(): Response
+    {
+        Gate::authorize('viewAny', Tenant::class);
+        $events = DB::table('administration_events as e')->join('tenants as t', 't.id', '=', 'e.tenant_id')
+            ->orderByDesc('e.id')->simplePaginate(25, ['e.id', 'e.event', 'e.created_at', 't.id as shop_id', 't.name as shop']);
+
+        return Inertia::render('Platform/Activity', ['events' => $events]);
+    }
+
     public function index(Request $request, PlanEligibility $plans): Response
     {
         Gate::authorize('viewAny', Tenant::class);
         $filters = $request->validate([
             'q' => 'nullable|string|max:100',
             'status' => 'nullable|in:pending,active,suspended',
-            'readiness' => 'nullable|in:owner_verified,awaiting_owner,expired_plan',
+            'readiness' => 'nullable|in:owner_verified,awaiting_owner,expired_plan,invited,failed,expiring',
             'page' => 'nullable|integer|between:1,100000',
         ]);
         $verified = fn (Builder $users): Builder => $users->where('role', 'owner')->where('is_active', true)->whereNotNull('email_verified_at');
@@ -41,6 +84,9 @@ class ShopController extends Controller
         match ($filters['readiness'] ?? null) {
             'owner_verified' => $query->whereHas('users', $verified),
             'awaiting_owner' => $query->whereDoesntHave('users', $verified),
+            'invited' => $query->whereExists($this->invitations()),
+            'failed' => $query->whereExists($this->invitations(true)),
+            'expiring' => $query->where('assignment_ends_at', '>', now())->where('assignment_ends_at', '<=', now()->addDays(30)),
             'expired_plan' => $query->where('assignment_ends_at', '<=', now()),
             default => null,
         };
@@ -88,8 +134,15 @@ class ShopController extends Controller
         }
         $events = DB::table('administration_events')->where('tenant_id', $tenant->id)->orderByDesc('id')->limit(30)->get(['event', 'actor_id', 'subject_user_id', 'details', 'created_at']);
 
+        $assignmentIds = $events->where('event', 'plan.assigned')->flatMap(function ($event): array {
+            $details = json_decode($event->details, true) ?? [];
+
+            return [$details['before']['plan_id'] ?? null, $details['after']['plan_id'] ?? null];
+        })->filter()->unique();
+
         return Inertia::render('Platform/ShopDetail', [
-            'shop' => [...$tenant->only(['id', 'name', 'slug', 'status', 'plan_id', 'plan_snapshot_json', 'assignment_starts_at']), 'assignment_ends_at' => $tenant->assignment_ends_at?->format('Y-m-d\TH:i')],
+            'historicalPlans' => SubscriptionPlan::whereKey($assignmentIds)->pluck('name', 'id'),
+            'shop' => ['assigned_plan' => $tenant->plan?->name, 'legacy_plan' => $tenant->plan && ! $tenant->plan->isOffered(), ...$tenant->only(['id', 'name', 'slug', 'status', 'plan_id', 'plan_snapshot_json', 'assignment_starts_at']), 'assignment_ends_at' => $tenant->assignment_ends_at?->format('Y-m-d\TH:i')],
             'readiness' => ['plan' => $plans->valid($tenant), 'expired' => $plans->expired($tenant),
                 'owner' => $owners->contains(fn (User $owner): bool => $owner->is_active && $owner->hasVerifiedEmail())],
             'owners' => $owners->map(fn (User $owner): array => ['name' => $owner->name, 'email' => $owner->email, 'active' => $owner->is_active, 'verified' => $owner->hasVerifiedEmail()]),
@@ -127,8 +180,8 @@ class ShopController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function plans(): array
     {
-        return SubscriptionPlan::query()->where('is_active', true)->orderBy('id')->limit(100)->get(['id', 'name', 'max_users', 'max_products', 'features_json'])
-            ->map(fn (SubscriptionPlan $plan) => $plan->only(['id', 'name', 'max_users', 'max_products']) + [
+        return SubscriptionPlan::offered()
+            ->map(fn (SubscriptionPlan $plan) => $plan->only(['id', 'slug', 'name', 'price_monthly', 'max_users', 'max_products']) + [
                 'receiving' => ($plan->features_json['inventory_batches'] ?? false) === true,
                 'sales' => ($plan->features_json['walk_in_pos'] ?? false) === true,
             ])->all();

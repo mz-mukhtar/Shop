@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
+use App\Support\WorkspaceLanding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,10 +53,9 @@ class SessionController extends Controller
         Auth::guard('web')->login($account);
         $request->session()->regenerate();
         $request->session()->put('auth_version', $account->session_version);
-        $request->session()->forget('url.intended');
         Inertia::clearHistory();
 
-        return redirect()->route($account->hasVerifiedEmail() ? 'account.show' : 'verification.notice');
+        return app(WorkspaceLanding::class)->redirect($request);
     }
 
     public function destroy(Request $request): RedirectResponse

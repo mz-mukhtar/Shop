@@ -1,17 +1,15 @@
+import { useEffect } from 'react';
+import ShopContact from '../../Components/ShopContact';
 import { Link } from '@inertiajs/react';
 import ListingCard, { ProductImage } from '../../Components/ListingCard';
 import { Availability, MarketPager, Storefront, primary, secondary } from '../../Components/Storefront';
 import { useTranslation } from '../../hooks/useTranslation';
 
-function Contact({ shop }) {
+function Contact({ shop, product }) {
     const { t } = useTranslation();
     return <section className="space-y-2 text-sm">
         {shop.address && <p>{shop.address}</p>}
-        <div className="flex flex-wrap gap-2">
-            {shop.phone && <a className={primary} href={`tel:${shop.phone}`}>{t('home.call')}</a>}
-            {shop.email && <a className={secondary} href={`mailto:${shop.email}`}>{t('home.email')}</a>}
-            {!shop.phone && !shop.email && !shop.address && <p>{t('directory.noContact')}</p>}
-        </div>
+        <ShopContact shop={shop} product={product}/>
         {Object.keys(shop.hours ?? {}).length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t('adminui.hours')}</summary>
             <dl>{Object.entries(shop.hours).map(([day, value]) => <div className="flex gap-3" key={day}><dt>{day === 'Mon-Fri' ? t('adminui.Mon') + '–' + t('adminui.Fri') : t('adminui.' + day)}</dt><dd>{value}</dd></div>)}</dl>
         </details>}
@@ -21,19 +19,26 @@ function Contact({ shop }) {
 export default function Catalog({ shop, product, products, q }) {
     const { t } = useTranslation();
     const shopPath = `/shops/${shop.id}`;
+    const lastPath = (key, path) => {
+        const saved = sessionStorage.getItem(key);
+        if (saved && (saved === path || saved.startsWith(path+'?'))) return saved;
+        return path;
+    };
+    useEffect(()=>{if (!product) sessionStorage.setItem('catalog-'+shop.id,shopPath+location.search);},[shop.id,product,q,products?.current_page,shopPath]);
     return <Storefront title={product?.name ?? shop.name}>
         <main id="catalog" className="market-wrap py-5">
             {product ? <article className="market-shop grid gap-5 md:grid-cols-2">
                 <div className="space-y-3 md:col-start-2 md:row-start-1">
-                    <Link className="inline-flex min-h-11 items-center font-semibold underline" href={shopPath}>{shop.name}</Link>
+                    <Link className="inline-flex min-h-11 items-center font-semibold underline" href={lastPath('catalog-'+shop.id,shopPath)}>{shop.name}</Link>
                     <h1 className="market-title">{product.name}</h1>
                     <p className="text-2xl font-semibold">{product.price} ETB / {product.unit}</p>
-                    <Availability value={product.availability}/><Contact shop={shop}/>
+                    <Availability value={product.availability}/><Contact shop={shop} product={product}/>
                     {product.description && <p className="whitespace-pre-line">{product.description}</p>}
-                    <Link className={secondary} href={shopPath}>{t('directory.browse')}</Link>
+                    <Link className={secondary} href={lastPath('directory-search','/')}>{t('home.shops')}</Link>
                 </div>
-                <div className="aspect-[4/3] overflow-hidden rounded-xl md:col-start-1 md:row-start-1"><ProductImage key={product.image_url} url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')}/></div>
+                <div className={'overflow-hidden rounded-xl md:col-start-1 md:row-start-1 '+(product.image_url?'h-48 sm:h-72 lg:h-80':'h-20 md:h-40')}><ProductImage key={product.image_url} url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')}/></div>
             </article> : <>
+                <Link className="workspace-tab mb-2" href={lastPath('directory-search','/')}>{t('home.shops')}</Link>
                 <section className="market-shop grid items-start gap-4 sm:grid-cols-2"><div><h1 className="market-title">{shop.name}</h1>
                     {shop.description && <p className="mt-2">{shop.description}</p>}</div><Contact shop={shop}/></section>
                 <h2 className="market-heading">{t('catalogui.products')}</h2>

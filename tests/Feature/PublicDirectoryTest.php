@@ -34,7 +34,7 @@ class PublicDirectoryTest extends TestCase
             });
         }
         SubscriptionPlan::query()->update(['is_active' => false]);
-        SubscriptionPlan::factory()->create(['name' => 'Advertised', 'price_monthly' => '100.00']);
+        SubscriptionPlan::create(SubscriptionPlan::TIERS[0]);
         SubscriptionPlan::factory()->create(['name' => 'Hidden plan', 'is_active' => false]);
 
         $response = $this->get('/');
@@ -132,11 +132,11 @@ class PublicDirectoryTest extends TestCase
         $this->get($path.'?page=3')->assertNotFound();
         $owner = User::factory()->owner()->create(['tenant_id' => $shop->id]);
         $this->withSession(['auth_version' => $owner->session_version])->actingAs($owner);
-        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('shop.phone', null)->where('shop.email', null));
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('shop.phone', null)->missing('shop.email'));
         $this->patch('/shop/settings', ['name' => $shop->name, 'confirm_public_contact' => true])->assertRedirect();
-        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('shop.phone', $shop->phone)->where('shop.email', $shop->email));
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('shop.phone', $shop->phone)->missing('shop.email'));
         $this->patch('/shop/settings', ['name' => $shop->name, 'email' => 'revised@example.test'])->assertRedirect();
-        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('shop.email', null));
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->missing('shop.email'));
         $url = $path.'/products/'.$item->id;
         $html = $this->get($url)->assertOk();
         $version = $html->viewData('page')['version'];

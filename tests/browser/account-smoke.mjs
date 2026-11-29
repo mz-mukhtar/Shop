@@ -90,9 +90,10 @@ try {
     const code = await mail('code');
     await fill('code', code);
     await submit(1);
-    await waitFor('location.pathname === "/account" && document.querySelector("h1")?.innerText === "Your account"');
+    await waitFor('location.pathname === "/shop" && document.querySelector("main h1")');
+    await navigate("/account", "main h1");
     await checkLayout('Account');
-    await evaluate('document.querySelector("button").click()');
+    await evaluate('document.querySelector("[data-logout]").click()');
     await waitFor('location.pathname === "/" && document.querySelector("#directory")');
     await navigate('/forgot-password', '[name="email"]');
     await checkLayout('ForgotPassword');
@@ -119,7 +120,8 @@ try {
     await fill('email', 'browser@example.test');
     await fill('password', 'Changed-Browser-Password-123');
     await submit();
-    await waitFor('location.pathname === "/account" && document.querySelector("h1")?.innerText === "Your account"');
+    await waitFor('location.pathname === "/shop" && document.querySelector("main h1")');
+    await navigate("/account", "main h1");
     assert.deepEqual(exceptions, []);
     if (process.env.ETHIONEXT_BROWSER_ARTIFACTS) {
         await mkdir(process.env.ETHIONEXT_BROWSER_ARTIFACTS, { recursive: true });
