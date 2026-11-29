@@ -1,5 +1,7 @@
 {
     "work": {
+        "filter_options": "አጣራ እና ደርድር",
+        "purchase_estimate": "የተገመተ የግዢ ዋጋ",
         "overview": "የመድረኩ አጠቃላይ እይታ",
         "plans": "ዕቅዶች",
         "activity": "እንቅስቃሴ",

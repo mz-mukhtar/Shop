@@ -71,7 +71,7 @@ try {
     }
     assert.equal(mounted.unfinished, false);
     const layouts = [];
-    for (const width of [320, 360, 768, 1440]) {
+    for (const width of [320, 360, 390, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
         await pause(100);
         const size = await evaluate('({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth })');

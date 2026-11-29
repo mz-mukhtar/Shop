@@ -1,4 +1,4 @@
-{{ config('app.name') }}
+{!! config('app.name') !!}
 
 Use the verification code below to continue.
 ለመቀጠል ከታች ያለውን የማረጋገጫ ኮድ ይጠቀሙ።

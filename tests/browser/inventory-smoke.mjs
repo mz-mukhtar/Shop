@@ -57,7 +57,7 @@ async function attach(selector, path) {
     await send('DOM.setFileInputFiles', { nodeId: node.nodeId, files: [path] });
 }
 async function screen(name) {
-    for (const width of [360, 768, 1440]) {
+    for (const width of [320, 360, 390, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(80);
         assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), true, `${name}: overflow at ${width}`);
         if (['Receipt preview', 'Posted receipt', 'Stock overview', 'Cash checkout','Sales receipt','Return approval','Owner reports'].includes(name) && [360, 1440].includes(width)) {
@@ -312,7 +312,7 @@ try {
     await click('a[href*="/shop/sales/drawer/"]'); await waitFor('document.querySelector("main article") && document.body.innerText.includes("Expected cash")');
     await screen('Drawer ledger');
     assert.deepEqual(exceptions, []);
-    console.log(JSON.stringify({ screens, widths: [360,768,1440], languages: ['en','am','om'], receipt: 'draft, exact preview, confirmed post', count: 'snapshot, submit, review without stock change', storekeeper: 'stale receipt and count redirects, real throttle and retry guidance, keyboard error focus', cashier: 'cost and receiving restrictions verified', javascriptExceptions: exceptions }, null, 2));
+    console.log(JSON.stringify({ screens, widths: [320,360,390,768,1440], languages: ['en','am','om'], receipt: 'draft, exact preview, confirmed post', count: 'snapshot, submit, review without stock change', storekeeper: 'stale receipt and count redirects, real throttle and retry guidance, keyboard error focus', cashier: 'cost and receiving restrictions verified', javascriptExceptions: exceptions }, null, 2));
 } catch (error) {
     console.error(JSON.stringify({ failed: error.message, exceptions, alerts: await evaluate('Array.from(document.querySelectorAll("[role=alert]")).map(e=>e.innerText)') }));
     throw error;

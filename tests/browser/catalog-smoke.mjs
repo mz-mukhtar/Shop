@@ -56,7 +56,7 @@ async function attach(selector, path) {
     await send('DOM.setFileInputFiles', { nodeId: node.nodeId, files: [path] });
 }
 async function screen(name) {
-    for (const width of [360, 768, 1440]) {
+    for (const width of [320, 360, 390, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(80);
         assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), true, `${name}: overflow at ${width}`);
         if (['Shop portal', 'Product detail', 'CSV preview', 'Create product', 'Listing preview', 'Open my shop', 'Invalid price', 'Published'].includes(name) && [360, 1440].includes(width)) {
@@ -242,7 +242,7 @@ try {
     await mkdir(`${root}/screenshots`, { recursive: true });
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
     await writeFile(`${root}/screenshots/catalog-cashier.png`, Buffer.from(shot.data, 'base64'));
-    console.log(JSON.stringify({ screens, printedLabel: printedUrl ? 'PDF decoded and same HTTPS URL opened anonymously before and after rename and price change' : 'optional print tools not selected', widths: [360, 768, 1440], languages: ['en', 'am', 'om'], mobileDrawer: 'focus and Escape verified', catalog: 'verified owner opened a new shop, corrected price and barcode, uploaded a photo, previewed, published, edited, archived and restored', anonymousDirectory: 'draft hidden, published visible, hidden shop absent, unpublished absent, archived absent', media: 'uploaded, decoded and rendered', csv: 'previewed and committed', tenantDenial: 404, cashierRestrictions: 403, javascriptExceptions: exceptions }, null, 2));
+    console.log(JSON.stringify({ screens, printedLabel: printedUrl ? 'PDF decoded and same HTTPS URL opened anonymously before and after rename and price change' : 'optional print tools not selected', widths: [320, 360, 390, 768, 1440], languages: ['en', 'am', 'om'], mobileDrawer: 'focus and Escape verified', catalog: 'verified owner opened a new shop, corrected price and barcode, uploaded a photo, previewed, published, edited, archived and restored', anonymousDirectory: 'draft hidden, published visible, hidden shop absent, unpublished absent, archived absent', media: 'uploaded, decoded and rendered', csv: 'previewed and committed', tenantDenial: 404, cashierRestrictions: 403, javascriptExceptions: exceptions }, null, 2));
 } catch (error) {
     console.error(JSON.stringify({ failed: error.message, exceptions, alerts: await evaluate('Array.from(document.querySelectorAll("[role=alert]")).map(e=>e.innerText)') }));
     throw error;

@@ -27,13 +27,16 @@ final class BrowserInstallation
 
     private string $release;
 
+    private array $manifest;
+
     private string $owner;
 
     public function __construct(private string $root, private string $public)
     {
         $this->private = $root.'/storage/app';
         $this->journal = $this->private.'/setup-progress.json';
-        $this->release = json_decode(file_get_contents($root.'/RELEASE.json'), true, flags: JSON_THROW_ON_ERROR)['source_commit'];
+        $this->manifest = json_decode(file_get_contents($root.'/RELEASE.json'), true, flags: JSON_THROW_ON_ERROR);
+        $this->release = $this->manifest['source_commit'];
     }
 
     public function handle(): void
@@ -298,7 +301,7 @@ final class BrowserInstallation
     {
         $database = new InstallationDatabase($this->state['config']);
         $database->version();
-        $database->claim($this->state['id'], $this->release);
+        $database->claim($this->state['id'], $this->release, $this->state['step'] === 'ready');
         $this->boot();
         $this->state['step'] = 'migrating';
         $applied = Schema::hasTable('migrations') ? DB::table('migrations')->pluck('migration')->all() : [];
@@ -306,6 +309,11 @@ final class BrowserInstallation
             throw new InstallationProblem('A migration started without a completion record. Preserve the database. Ask the provider to inspect the migration and restore to a separate target before continuing.');
         }
         $files = glob($this->root.'/database/migrations/*.php');
+        $known = array_map(static fn (string $file): string => basename($file, '.php'), $files);
+        if (array_diff($applied, $known) || array_diff(array_slice($known, 0, count($applied)), $applied)
+            || (isset($this->state['completed']) && ! in_array($this->state['completed'], $applied, true))) {
+            throw new InstallationProblem('The migration history does not match the recorded release and progress. Preserve the database and request operator review.');
+        }
         foreach ($files as $file) {
             $migration = basename($file, '.php');
             if (in_array($migration, $applied, true)) {
@@ -316,6 +324,7 @@ final class BrowserInstallation
             if (Artisan::call('migrate', ['--force' => true, '--realpath' => true, '--path' => [$file], '--no-interaction' => true]) !== 0) {
                 throw new InstallationProblem('Migration did not complete. Keep the database and check the recovery instructions.');
             }
+            $this->state['completed'] = $migration;
             unset($this->state['applying']);
             $this->save();
 
@@ -351,10 +360,24 @@ final class BrowserInstallation
 
     private function assetsMatch(): bool
     {
+        foreach (['.env', '.git', '.shop-settings.json', 'artisan', 'vendor', 'app', 'database', 'storage', 'bootstrap'] as $private) {
+            if (file_exists($this->public.'/'.$private) || is_link($this->public.'/'.$private)) {
+                return false;
+            }
+        }
         $manifest = '/build/manifest.json';
         $canonical = $this->root.'/public'.$manifest;
         if (! is_file($this->public.'/index.php') || ! is_file($this->public.'/.htaccess') || ! is_file($canonical) || ! is_file($this->public.$manifest) || ! hash_equals(hash_file('sha256', $canonical), hash_file('sha256', $this->public.$manifest))) {
             return false;
+        }
+        if (! hash_equals($this->manifest['vite_manifest_sha256'] ?? '', hash_file('sha256', $canonical))) {
+            return false;
+        }
+        foreach ($this->manifest['assets'] as $path => $digest) {
+            $asset = $this->public.'/build/'.$path;
+            if (! is_file($asset) || ! hash_equals($digest, hash_file('sha256', $asset))) {
+                return false;
+            }
         }
         $assets = json_decode(file_get_contents($canonical), true);
         foreach (['resources/css/app.css', 'resources/js/app.jsx'] as $entry) {
@@ -368,7 +391,15 @@ final class BrowserInstallation
 
     private function checkMedia(): bool
     {
-        foreach (['/usr/bin/magick', '/usr/local/bin/magick', '/usr/bin/convert', '/usr/local/bin/convert'] as $binary) {
+        $candidates = ['/usr/bin/magick', '/usr/local/bin/magick', '/usr/bin/convert', '/usr/local/bin/convert'];
+        $file = $this->private.'/setup-image-path';
+        if (is_file($file) && ! is_link($file) && (fileperms($file) & 0077) === 0) {
+            $configured = trim(file_get_contents($file));
+            if (str_starts_with($configured, '/') && in_array(basename($configured), ['magick', 'convert'], true)) {
+                array_unshift($candidates, $configured);
+            }
+        }
+        foreach ($candidates as $binary) {
             if (! is_executable($binary) || ! function_exists('proc_open')) {
                 continue;
             }

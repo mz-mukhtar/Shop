@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -109,6 +110,68 @@ def database(root, password):
         yield subprocess.check_output(["docker", "port", name, "3306/tcp"], text=True).strip().split(":")[-1], query
     finally:
         subprocess.run(["docker", "stop", "-t", "3", name], stdout=subprocess.DEVNULL, check=True)
+
+
+def verify_account_messages(browser, origin, admin, mailbox):
+    def visible(name):
+        wait(lambda: browser.run("return !!document.getElementsByName(arguments[0])[0]", name), name)
+
+    def received(recipient, key):
+        wait(lambda: any(m["to"] == recipient and key in m for m in mailbox()), "Received " + key)
+        mail = next(m for m in reversed(mailbox()) if m["to"] == recipient and key in m)
+        assert mail["plain"] and mail["html"] and mail["unicode"]
+        return mail[key]
+
+    owner = "invited-owner@example.test"
+    browser.run("document.querySelector('main a[href$=create]').click()")
+    visible("address")
+    browser.fill({"name": "የቡና ገበያ", "address": "Bole, Addis Ababa"})
+    browser.submit()
+    visible("owner_email")
+    browser.fill({"owner_name": "Synthetic Owner", "owner_email": owner})
+    browser.submit()
+    visible("plan_id")
+    options = browser.run("return Array.from(document.querySelector('[name=plan_id]').options).filter(o=>o.value).map(o=>o.value)")
+    assert len(options) == 3
+    browser.fill({"plan_id": options[0]})
+    browser.submit()
+    visible("current_password")
+    browser.fill({"current_password": admin["password"]})
+    browser.submit()
+    invitation = received(owner, "resetUrl")
+    assert invitation.startswith(origin + "/invitation#")
+    request(browser.url + "/cookie", method="DELETE")
+    browser.visit(invitation)
+    visible("password_confirmation")
+    wait(lambda: browser.run("return !location.hash && document.querySelector('[name=email]').value===arguments[0]", owner), "Invitation loaded")
+    new_password = "Synthetic-Owner!" + secrets.token_hex(10) + "1"
+    browser.fill({"password": new_password, "password_confirmation": new_password})
+    browser.submit()
+    wait(lambda: browser.run("return location.pathname==='/login'"), "Invitation accepted")
+    browser.fill({"email": owner, "password": new_password})
+    browser.submit()
+    visible("code")
+    browser.submit()
+    browser.fill({"code": received(owner, "code")})
+    browser.submit("main form:nth-of-type(2)")
+    wait(lambda: browser.run("return location.pathname==='/account'"), "Pending owner account")
+    request(browser.url + "/cookie", method="DELETE")
+    browser.visit(origin + "/forgot-password")
+    visible("email")
+    browser.fill({"email": admin["email"]})
+    browser.submit()
+    recovery = received(admin["email"], "resetUrl")
+    assert recovery.startswith(origin + "/reset-password#")
+    browser.visit(recovery)
+    visible("password_confirmation")
+    wait(lambda: browser.run("return !location.hash && !!document.querySelector('[name=email]').value"), "Recovery loaded")
+    replacement = "Recovered-One!" + secrets.token_hex(10) + "1"
+    browser.fill({"password": replacement, "password_confirmation": replacement})
+    browser.submit()
+    wait(lambda: browser.run("return location.pathname==='/login'"), "Password changed")
+    browser.fill({"email": admin["email"], "password": replacement})
+    browser.submit()
+    wait(lambda: browser.run("return location.pathname==='/platform'"), "Recovered admin signed in")
 
 
 def scenario(archive, layout, evidence):
@@ -216,10 +279,18 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         assert admin["password"] not in journal.read_text()
         if layout == "interrupted":
             # Reserve a table from the second migration to exercise MariaDB's real DDL failure.
+            fields = browser.run("return Object.fromEntries(new FormData(document.querySelector('form')))")
+            cookies = json.loads(request(browser.url + "/cookie"))["value"]
+            headers = {"Cookie": "; ".join(c["name"] + "=" + c["value"] for c in cookies)}
+            first = urllib.request.Request(origin + "/setup", data=urllib.parse.urlencode(fields).encode(), headers=headers)
+            with urllib.request.urlopen(first, context=tls, timeout=20) as response:
+                assert response.status == 200
+            assert json.loads(journal.read_text())["step"] == "migrating"
+            assert query("SELECT COUNT(*) FROM shop_fresh.migrations") == "1"
             query("CREATE TABLE shop_fresh.cache (sentinel INT);")
-            browser.submit()
+            browser.visit(origin + "/setup")
             wait(lambda: browser.run("return !!document.querySelector('[role=alert]')"), "Migration collision")
-            browser.visit(origin + "/setup"); browser.submit()
+            browser.visit(origin + "/setup")
             wait(lambda: browser.run("return document.body.innerText.includes('without a completion record')"), "Uncertain DDL state")
             assert json.loads(journal.read_text())["key"] == initial["key"]
             assert query("SHOW COLUMNS FROM shop_fresh.cache LIKE 'sentinel';") and not (app / ".env").exists()
@@ -232,6 +303,7 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         assert config["database.connections.mysql.password"] == password == config["mail.mailers.smtp"]["password"]
         assert config["app.name"] == settings["site_name"] and initial["key"] in (app / ".env").read_text()
         assert not journal.exists() and not secret_file.exists()
+        assert all((f.stat().st_mode & 0o077) == 0 for f in (app / ".env", app / ".shop-settings.json"))
         assert query("SELECT COUNT(*) FROM shop_fresh.users WHERE is_platform_admin=1") == "1"
         assert query("SELECT COUNT(*) FROM shop_fresh.subscription_plans") == "3"
         original = (app / ".env").read_bytes()
@@ -241,6 +313,16 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         wait(lambda: browser.run("return !!document.querySelector('[name=password]')"), "Login form")
         browser.fill({k: admin[k] for k in ("email", "password")}); browser.submit()
         wait(lambda: browser.run("return !!document.querySelector('[name=code]')"), "Verification notice")
+        if layout == "preferred":
+            (root / "smtp-password").write_text("rotated synthetic password")
+            browser.submit()
+            wait(lambda: browser.run("return document.body.innerText.includes('could not send')"), "Actionable SMTP failure")
+            assert query("SELECT COUNT(*) FROM shop_fresh.otp_codes WHERE delivery_status='failed'") == "1"
+            (root / "smtp-password").write_text(password)
+            # Exercise the real resend interval after SMTP is repaired.
+            time.sleep(61)
+            browser.visit(origin + "/account/verify-email")
+            wait(lambda: browser.run("return !!document.querySelector('[name=code]')"), "Verification retry form")
         browser.submit()
         wait(lambda: any(m.get("code") for m in mailbox()), "Received verification email")
         message = next(m for m in mailbox() if "code" in m)
@@ -249,6 +331,23 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         wait(lambda: browser.run("return location.pathname==='/platform'"), "Verified platform landing")
         assert query("SELECT COUNT(*) FROM shop_fresh.users WHERE email_verified_at IS NOT NULL") == "1"
         assert (app / ".env").read_bytes() == original
+        for path in (app / "storage/logs").glob("*.log"):
+            log = path.read_text()
+            assert all(private not in log for private in (password, secret, initial["key"], message["code"], admin["password"]))
+        # Re-extraction may bring a new front controller. Even a fresh gate secret cannot reopen a live install.
+        secret_file.write_text(secrets.token_urlsafe(40))
+        secret_file.chmod(0o600)
+        status(origin + "/setup", 404, "POST")
+        assert query("SELECT COUNT(*) FROM shop_fresh.users") == "1"
+        if layout == "preferred":
+            verify_account_messages(browser, origin, admin, mailbox)
+            if evidence:
+                for name in ("verification", "invitation", "recovery"):
+                    html = root / ("redacted-" + name + ".html")
+                    assert "#token=" not in html.read_text()
+                    browser.visit(html.as_uri())
+                    browser.screenshot(evidence / ("email-" + name + ".png"))
+            print("PASS received owner invitation, owner verification and administrator recovery over authenticated TLS SMTP; new password reached platform overview", flush=True)
         print("PASS", layout, "ZIP installation, requirements/gate, negative DB/SMTP checks, inbox, three plans, sole admin, key retention, closure and OTP login", flush=True)
 
 

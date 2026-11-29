@@ -64,6 +64,15 @@ async def client(reader, writer):
                     item["code"] = code.group(1)
                 if link:
                     item["resetUrl"] = link.group(0)
+                if code or link:
+                    kind = "verification" if code else ("invitation" if "/invitation#" in link.group(0) else "recovery")
+                    markup = next(part.get_content() for part in message.walk() if part.get_content_type() == "text/html")
+                    if code:
+                        markup = markup.replace(code.group(1), "••••••")
+                    markup = re.sub(r'https?://[^"<>\s]+', '#redacted-link', markup)
+                    (root / ("redacted-" + kind + ".html")).write_text(markup)
+                    if not (item["html"] and item["plain"] and item["unicode"]):
+                        raise RuntimeError("Authentication message requires HTML, plain text and Unicode.")
                 messages.append(item)
                 temporary = root / "smtp-messages.tmp"
                 temporary.write_text(json.dumps(messages))

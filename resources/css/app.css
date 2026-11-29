@@ -145,3 +145,13 @@
 }
 @media(min-width:48rem) { .metric-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 :lang(am) :is(h1,h2,h3,h4) { letter-spacing:normal; line-height:1.45; }
+
+.catalog-filters { order:3; flex-basis:100%; }
+.catalog-filters summary { padding:.65rem 0; min-height:44px; color:#315e49; cursor:pointer; font-weight:600; }
+.catalog-filters > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:.75rem; }
+
+@media(max-width:39.99rem) {
+    .daily-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .daily-grid > a:first-child { grid-column:1/-1; }
+    .daily-grid a { padding-inline:.5rem; }
+}

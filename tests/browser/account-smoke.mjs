@@ -62,7 +62,7 @@ const mail = async (key) => {
 };
 const screens = [];
 const checkLayout = async (name) => {
-    for (const width of [360, 768, 1440]) {
+    for (const width of [320, 360, 390, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
         await pause(50);
         assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true, `${name} overflow at ${width}`);
@@ -128,5 +128,5 @@ try {
         const screenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
         await writeFile(`${process.env.ETHIONEXT_BROWSER_ARTIFACTS}/account.png`, Buffer.from(screenshot.data, 'base64'));
     }
-    console.log(JSON.stringify({ screens, widths: [360, 768, 1440], languages: ['en', 'am', 'om'], verification: 'SMTP + browser passed', recovery: 'SMTP + browser passed', replayRejected: true, newPasswordLogin: true, javascriptExceptions: exceptions }, null, 2));
+    console.log(JSON.stringify({ screens, widths: [320, 360, 390, 768, 1440], languages: ['en', 'am', 'om'], verification: 'SMTP + browser passed', recovery: 'SMTP + browser passed', replayRejected: true, newPasswordLogin: true, javascriptExceptions: exceptions }, null, 2));
 } finally { socket.close(); }

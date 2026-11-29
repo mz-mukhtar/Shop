@@ -1,5 +1,7 @@
 {
     "work": {
+        "filter_options": "Filter and sort",
+        "purchase_estimate": "Estimated purchase value",
         "overview": "Platform overview",
         "plans": "Plans",
         "activity": "Activity",

@@ -46,3 +46,4 @@ __pycache__/
 /storage/app/setup-secret
 /storage/app/setup-progress.json
 /storage/app/setup.lock
+/storage/app/setup-image-path

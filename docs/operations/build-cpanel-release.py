@@ -169,6 +169,11 @@ def build(source_commit, output_dir, php, composer):
         node_version = subprocess.check_output(["node", "--version"], cwd=source, env=env, text=True).strip()
         (release / "RELEASE.json").write_text(json.dumps({
             "source_commit": revision,
+            "php_minimum": "8.4.1",
+            "installer_schema": 1,
+            "vite_manifest_sha256": hashlib.sha256((release / "public/build/manifest.json").read_bytes()).hexdigest(),
+            "assets": {str(p.relative_to(release / "public/build")): hashlib.sha256(p.read_bytes()).hexdigest()
+                       for p in sorted((release / "public/build/assets").rglob("*")) if p.is_file()},
             "php_build_version": php_version,
             "node_build_version": node_version,
         }, indent=2) + "\n")

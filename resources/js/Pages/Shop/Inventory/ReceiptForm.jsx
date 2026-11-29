@@ -7,6 +7,23 @@ import { InventoryErrors } from '../../../Components/Inventory';
 import { useTranslation } from '../../../hooks/useTranslation';
 
 const emptyLine = () => ({ product_id: '', unit: 'pcs', quantity: '', unit_purchase_cost: '', stock_status: 'saleable', zero_cost_acknowledged: false });
+function fixedAmount(value, scale) {
+    if (typeof value !== 'string' || !/^[0-9]{1,20}(?:\.[0-9]+)?$/.test(value)) return null;
+    const [whole, fraction = ''] = value.split('.');
+    return fraction.length > scale ? null : BigInt(whole + fraction.padEnd(scale, '0'));
+}
+
+function purchaseEstimate(lines) {
+    let total = 0n;
+    for (const line of lines) {
+        const quantity = fixedAmount(line.quantity, 3);
+        const cost = fixedAmount(line.unit_purchase_cost, 4);
+        if (!line.product_id || quantity === null || cost === null || quantity === 0n || (line.unit === 'pcs' && line.quantity.includes('.'))) return null;
+        total += (quantity * cost + 500n) / 1000n;
+    }
+    return (total / 10000n).toString() + '.' + (total % 10000n).toString().padStart(4, '0');
+}
+
 export default function ReceiptForm({ products, supplier, productSearch, supplierSearch, draft, version, action, operationKey, today }) {
     const { t } = useTranslation();
     const element = useRef(null);
@@ -14,6 +31,7 @@ export default function ReceiptForm({ products, supplier, productSearch, supplie
     const [selectedSupplier, setSupplier] = useState(supplier);
     const [selectedProducts, setProducts] = useState(Object.fromEntries(products.map(p => [p.id, p])));
     const form = useForm({ operation_key: operationKey, supplier_id: '', received_date: today, reference_no: '', notes: '', transport_total: '0.00', labor_total: '0.00', lines: [emptyLine()], ...(draft || {}), ...(draft ? { lock_version: version } : {}) });
+    const estimatedPurchase = purchaseEstimate(form.data.lines);
     function update(index, values) { form.setData('lines', form.data.lines.map((line, i) => i === index ? { ...line, ...values } : line)); }
     function submit(event) {
         event.preventDefault();
@@ -49,6 +67,7 @@ export default function ReceiptForm({ products, supplier, productSearch, supplie
         </details>
         <section className="receipt-review"><h2 className="text-lg font-semibold">{t('inventory.review')}</h2>
             <p aria-live="polite">{t('catalogui.products')} · {form.data.lines.filter(line => line.product_id).length}</p>
+            {estimatedPurchase !== null && <p>{t('work.purchase_estimate')} <strong>{estimatedPurchase} ETB</strong></p>}
         </section><Input name="received_date" type="date" label="inventory.received_date" form={form} required />
         <div className="grid gap-5 sm:grid-cols-2"><Input name="transport_total" label="inventory.transport" form={form} required inputMode="decimal" /><Input name="labor_total" label="inventory.labor" form={form} required inputMode="decimal" /></div>
         <p className="text-sm text-stone-600">{t('inventory.allocation_help')}</p><button disabled={form.processing} className={buttonClass}>{t(form.processing ? 'authui.working' : 'inventory.preview')}</button>

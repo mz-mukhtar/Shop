@@ -28,10 +28,12 @@ export function Pagination({ links = [] }) {
     const { t } = useTranslation();
     return <nav aria-label={t('catalogui.pagination')} className="mt-6 flex flex-wrap gap-2">{links.map((link, i) => link.url ? <Link key={i} href={link.url} aria-current={link.active ? 'page' : undefined} className={`${quietClass} ${link.active ? 'bg-emerald-50' : ''}`}>{i === 0 ? t('catalogui.previous') : i === links.length - 1 ? t('catalogui.next') : link.label}</Link> : null)}</nav>;
 }
-export function Search({ url, filters, children }) {
+export function Search({ url, filters, children, compact = false }) {
     const { t } = useTranslation();
     const form = useForm({ search: filters.search || '', ...filters });
-    return <form onSubmit={e => { e.preventDefault(); form.get(url, { preserveState: true }); }} className="my-6 flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 text-sm">{t('catalogui.search')}<input name="search" maxLength={100} className={`${inputClass} mt-2`} value={form.data.search} onChange={e => form.setData('search', e.target.value)} /></label>{typeof children === 'function' ? children(form) : children}<button className={quietClass} disabled={form.processing}>{t('catalogui.filter')}</button></form>;
+    const fields = typeof children === 'function' ? children(form) : children;
+    const filtered = Boolean(filters.category || (filters.status && filters.status !== 'active') || (filters.sort && filters.sort !== 'name'));
+    return <form onSubmit={e => { e.preventDefault(); form.get(url, { preserveState: true }); }} className="my-6 flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 text-sm">{t('catalogui.search')}<input name="search" maxLength={100} className={`${inputClass} mt-2`} value={form.data.search} onChange={e => form.setData('search', e.target.value)} /></label>{compact ? <details className="catalog-filters" open={filtered || undefined}><summary>{t('work.filter_options')}</summary><div>{fields}</div></details> : fields}<button className={quietClass} disabled={form.processing}>{t('catalogui.filter')}</button></form>;
 }
 export function Empty() {
     const { t } = useTranslation();

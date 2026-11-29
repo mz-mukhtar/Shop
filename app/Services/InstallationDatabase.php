@@ -36,13 +36,16 @@ final class InstallationDatabase
         }
     }
 
-    public function claim(string $id, string $revision): void
+    public function claim(string $id, string $revision, bool $fresh): void
     {
         $locked = $this->connection->query("SELECT GET_LOCK(CONCAT('shop-setup-', LEFT(SHA2(DATABASE(),256),48)),0)")->fetchColumn();
         if ((int) $locked !== 1) {
             throw new InstallationProblem('Another installer is using this database. Wait before continuing.');
         }
         if (! $this->connection->query("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shop_installation'")->fetchColumn()) {
+            if (! $fresh) {
+                throw new InstallationProblem('The recorded installation claim is missing. Preserve the database and restore the matching private installation snapshot.');
+            }
             $this->ensureEmpty();
             $this->connection->exec('CREATE TABLE shop_installation (id CHAR(64) PRIMARY KEY, revision CHAR(40) NOT NULL, admin_id BIGINT UNSIGNED NULL) ENGINE=InnoDB');
             $this->connection->prepare('INSERT INTO shop_installation (id, revision) VALUES (?, ?)')->execute([$id, $revision]);
