@@ -501,7 +501,7 @@
     "retail": {
         "requester": "Requested by",
         "approver": "Approved by",
-        "money_recorded": "Recorded. Do not repeat the cash movement. Record",
+        "money_recorded": "Recorded. Do not repeat the cash movement. Posting reference",
         "money_uncertain": "Confirmation is pending. Check this submission before making another entry.",
         "check_submission": "Check submission status",
         "report_cutoff": "Includes postings through",

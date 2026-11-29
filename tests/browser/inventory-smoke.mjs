@@ -236,11 +236,15 @@ try {
             };
         })()`);
     }
+    const postingReferences = new Set();
     async function recoverMoney(page, selector) {
         await waitFor('document.body.innerText.includes("Check submission status")');
         await navigate(page, selector);
         await evaluate("[...document.querySelectorAll('main button')].find(b=>b.textContent==='Check submission status').click()");
         await waitFor('document.body.innerText.includes("Do not repeat the cash movement") && !document.body.innerText.includes("Check submission status")');
+        const reference = await evaluate("document.querySelector('main [role=status]').textContent.match(/Posting reference #(\\d+)/)?.[1] ?? document.querySelector('main').innerText.match(/Posting reference #(\\d+)/)?.[1]");
+        assert.ok(reference && !postingReferences.has(reference), 'Each recovered movement must show its own posting reference.');
+        postingReferences.add(reference);
     }
     for (const [kind, label] of [['cash.in','Paid in'], ['cash.out','Paid out']]) {
         await evaluate(`var movement=[...document.querySelectorAll('main form')].find(f=>f.querySelector('button')?.textContent===${JSON.stringify(label)});movement.closest('details').open=true;movement.id='test-movement'`);

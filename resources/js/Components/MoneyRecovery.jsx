@@ -24,7 +24,7 @@ export default function MoneyRecovery({ scope, area, children }) {
         try {
             const result = await send(attempt.path, { ticket: attempt.ticket });
             forget(attempt);
-            setNotice(t('retail.money_recorded') + ' #' + result.id);
+            setNotice(t(attempt.label) + ' · ' + t('retail.money_recorded') + ' #' + result.operation_id);
             router.reload();
             return true;
         } catch (error) {

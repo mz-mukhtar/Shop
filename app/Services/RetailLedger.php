@@ -56,10 +56,11 @@ class RetailLedger
             abort_unless($actor->is_active && $actor->hasVerifiedEmail() && $actor->session_version === $user->session_version && $tenant->status === 'active', 403);
             $authorize($actor, $tenant, $existing !== null);
             $hash = hash('sha256', json_encode([$tenant->id, $actor->id, $kind, $meaning], JSON_THROW_ON_ERROR));
+            $moneyConfirmation = in_array($kind, ['cash.in', 'cash.out', 'expense.record', 'expense.reverse'], true);
             if ($existing) {
                 abort_unless($existing->kind === $kind && hash_equals($existing->payload_hash, $hash) && $existing->result_id, 409, 'inventory.key_conflict');
 
-                return ['id' => (int) $existing->result_id, 'replay' => true];
+                return ['id' => (int) $existing->result_id, 'replay' => true] + ($moneyConfirmation ? ['operation_id' => (int) $existing->id] : []);
             }
             $operation = DB::table('tenant_operations')->insertGetId(['tenant_id' => $tenant->id, 'operation_key' => $key, 'actor_id' => $actor->id, 'kind' => $kind, 'payload_hash' => $hash, 'created_at' => now('UTC')]);
             try {
@@ -69,7 +70,7 @@ class RetailLedger
             }
             $this->table('tenant_operations')->where('id', $operation)->update(['result_id' => $id]);
 
-            return ['id' => $id, 'replay' => false];
+            return ['id' => $id, 'replay' => false] + ($moneyConfirmation ? ['operation_id' => $operation] : []);
         }, 3);
     }
 

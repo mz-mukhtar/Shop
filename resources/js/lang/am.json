@@ -501,7 +501,7 @@
     "retail": {
         "requester": "የጠየቀው",
         "approver": "ያፀደቀው",
-        "money_recorded": "ተመዝግቧል። የገንዘብ እንቅስቃሴውን አይድገሙ። መዝገብ",
+        "money_recorded": "ተመዝግቧል። የገንዘብ እንቅስቃሴውን አይድገሙ። የምዝገባ ቁጥር",
         "money_uncertain": "ማረጋገጫ በመጠባበቅ ላይ። ሌላ ከመመዝገብ በፊት ይህን ያረጋግጡ።",
         "check_submission": "የግቤቱን ሁኔታ ያረጋግጡ",
         "report_cutoff": "እስከዚህ ጊዜ የተመዘገቡ",
