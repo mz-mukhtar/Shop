@@ -598,6 +598,7 @@
         "refund_replayed": "Deebiin maallaqaa duraan galmaa’eera. Kaffaltii jalqabaa eegi.",
         "drawer_entries": "Galmee maallaqa saanduqa",
         "event_close": "Garaagarummaa yeroo saanduqni cufamu",
-        "expected": "Maallaqa eegamu"
+        "expected": "Maallaqa eegamu",
+        "edit_request": "Gaaffii gulaalii hayyama haaraa gaafadhu"
     }
 }

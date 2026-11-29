@@ -598,6 +598,7 @@
         "refund_replayed": "This refund was already recorded. Keep the original cash settlement.",
         "drawer_entries": "Drawer ledger",
         "event_close": "Till closing variance",
-        "expected": "Expected cash"
+        "expected": "Expected cash",
+        "edit_request": "Edit request and seek fresh approval"
     }
 }

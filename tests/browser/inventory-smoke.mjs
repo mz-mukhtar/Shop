@@ -38,7 +38,7 @@ const evaluate = async expression => {
 };
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(expression) {
-    for (let i = 0; i < 120; i++) { if (await evaluate(`!!(${expression})`)) return; await pause(100); }
+    for (let i = 0; i < 120; i++) { if (await evaluate(`!!(document.body && (${expression}))`)) return; await pause(100); }
     throw new Error(`Browser condition timed out: ${expression}`);
 }
 async function navigate(path, selector) {
@@ -233,6 +233,7 @@ try {
     await select('[name=customer_id]',await evaluate('document.querySelector("[name=customer_id] option:nth-child(2)").value'));
     const button = text => evaluate(`[...document.querySelectorAll('main button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);
     await button('Review total'); await waitFor('document.querySelector("[name=tender]")');
+    assert.equal(await evaluate('document.querySelector("#checkout-summary").innerText.includes("300.00 ETB")'),true);
     await screen('Cash checkout'); await fill('[name=tender]','350'); await button('Complete cash sale');
     await waitFor('document.querySelector("#cash-receipt")');
     assert.ok(await evaluate('document.body.innerText.includes("50.00 ETB") && document.body.innerText.includes("300.00 ETB")'));
@@ -248,6 +249,7 @@ try {
     await select('select[name=session]',await evaluate('document.querySelector("select[name=session] option:nth-child(2)").value'));
     await submit('form:has([name=evidence])'); await waitFor('document.body.innerText.includes("Awaiting approval")');
     await button('Approve this proposal'); await waitFor('document.body.innerText.includes("Post return and settle refund")');
+    assert.ok(await evaluate('document.querySelector("main").innerText.includes("Refund drawer · Coffee counter")'));
     await screen('Return approval'); await button('Post return and settle refund');
     await waitFor('document.body.innerText.includes("Return posted")');
     await navigate('/shop/sales','main details');

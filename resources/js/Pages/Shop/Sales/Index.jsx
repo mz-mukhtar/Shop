@@ -15,6 +15,7 @@ function Checkout({ session, scopeKey, canOverride, canBelow, canCustomers }) {
     const [quote,setQuote] = useState(null), [busy,setBusy] = useState(false), [error,setError] = useState('');
     const running = useRef(false), alert = useRef(null);
     useEffect(() => { sessionStorage.setItem(storage, JSON.stringify(draft)); }, [draft,storage]);
+    useEffect(() => { if (quote) document.querySelector('[name=tender]')?.focus(); }, [quote]);
     function change(rows) { setDraft({ ...draft, rows }); setQuote(null); setError(''); }
     function update(id, changes) { change(draft.rows.map(row => row.id === id ? {...row,...changes} : row)); }
     function select(item) {
@@ -27,7 +28,7 @@ function Checkout({ session, scopeKey, canOverride, canBelow, canCustomers }) {
         try {
             if (!post) { setQuote(await send('/shop/sales/quote',cart)); return; }
             const payload=draft.pending || {...cart,tender:draft.tender,token:quote.token,operation_key:crypto.randomUUID()};
-            const pending={...draft,pending:payload};
+            const pending={...draft,pending:payload,reviewedTotal:quote?.total || draft.reviewedTotal};
             sessionStorage.setItem(storage, JSON.stringify(pending)); setDraft(pending);
             const result=await send('/shop/sales/checkout',payload);
             sessionStorage.removeItem(storage);
@@ -40,6 +41,10 @@ function Checkout({ session, scopeKey, canOverride, canBelow, canCustomers }) {
         } finally { running.current=false; setBusy(false); }
     }
     return <section className="space-y-4">
+        {!!draft.rows.length && <div id="checkout-summary" className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-800 bg-white px-3 py-2 shadow-sm">
+            {quote || draft.pending ? <strong>{t('retail.due')} · {quote?.total || draft.reviewedTotal} ETB</strong> : <button type="button" disabled={busy} className={quietClass} onClick={()=>act(false)}>{t('retail.quote')}</button>}
+            {quote && !draft.pending && <a className="underline" href="#cash-tender">{t('retail.tender')}</a>}
+        </div>}
         <fieldset disabled={busy || !!draft.pending} className="space-y-4">
             <ReceiptLookup scanner endpoint={window.location.origin+'/shop/sales/lookup'} name="product_id" label="catalogui.products" selected={null} value="" onSelect={select} />
             {draft.rows.map(row => <article key={row.id} className="space-y-2 rounded-xl border p-3">
@@ -55,11 +60,10 @@ function Checkout({ session, scopeKey, canOverride, canBelow, canCustomers }) {
             {canCustomers && <details><summary className="py-3">{t('retail.customer_optional')} · {draft.customer?.name || t('retail.guest')}</summary>
                 <ReceiptLookup endpoint={location.origin+'/shop/customers/lookup'} name="customer_id" label="retail.customer" selected={draft.customer} value={draft.customer?.id || ''} onSelect={customer=>{setDraft({...draft,customer});setQuote(null)}}/>
             </details>}
-            {!!draft.rows.length && <button className={quietClass} onClick={()=>act(false)}>{t('retail.quote')}</button>}
         </fieldset>
         {quote && <section className="rounded-xl bg-emerald-50 p-4"><h2 className="text-xl font-semibold">{t('retail.due')} · {quote.total} ETB</h2>
             {quote.lines.map((row,i)=><p key={i}>{row.name} · {row.quantity} {row.unit} × {row.price} = {row.total}</p>)}
-            <p>{t('retail.tax')} · {quote.tax} ETB</p><Field label="retail.tender" name="tender" inputMode="decimal" disabled={busy || !!draft.pending} value={draft.tender} onChange={e=>setDraft({...draft,tender:e.target.value})} /></section>}
+            <p>{t('retail.tax')} · {quote.tax} ETB</p><Field label="retail.tender" name="tender" id="cash-tender" className={inputClass+' scroll-mt-20'} inputMode="decimal" disabled={busy || !!draft.pending} value={draft.tender} onChange={e=>setDraft({...draft,tender:e.target.value})} /></section>}
         {error && <p ref={alert} role="alert" tabIndex={-1}>{t(error)}</p>}
         {(quote || draft.pending) && <button disabled={busy} className={buttonClass} onClick={()=>act(true)}>{t(draft.pending ? 'retail.retry' : 'retail.complete')}</button>}
     </section>;
