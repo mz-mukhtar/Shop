@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 class Tenant extends Model
 {
@@ -26,6 +28,7 @@ class Tenant extends Model
         'email',
         'address',
         'working_hours',
+        'publish_working_hours',
         'is_public_in_directory',
         'status',
         'tax_mode',
@@ -44,6 +47,7 @@ class Tenant extends Model
     {
         return [
             'working_hours' => 'array',
+            'publish_working_hours' => 'boolean',
             'assignment_starts_at' => 'datetime',
             'assignment_ends_at' => 'datetime',
             'plan_snapshot_json' => 'array',
@@ -55,6 +59,21 @@ class Tenant extends Model
             'default_transport_cost' => 'decimal:2',
             'default_labor_cost' => 'decimal:2',
         ];
+    }
+
+    public function contactHash(): string
+    {
+        return hash('sha256', json_encode([$this->phone, $this->email], JSON_THROW_ON_ERROR));
+    }
+
+    public static function confirmedContactFingerprint(): Builder
+    {
+        return DB::table('public_shop_contacts')->select('fingerprint')->whereColumn('tenant_id', 'tenants.id');
+    }
+
+    public function hasConfirmedContact(): bool
+    {
+        return $this->confirmed_contact_hash !== null && hash_equals($this->confirmed_contact_hash, $this->contactHash());
     }
 
     public function plan(): BelongsTo

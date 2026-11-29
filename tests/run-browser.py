@@ -1,6 +1,8 @@
 """Run existing Chromium suites with isolated database, storage and SMTP."""
 
 import argparse
+import base64
+import json
 import hashlib
 import os
 from pathlib import Path
@@ -26,6 +28,7 @@ def main():
     suites = ["inventory", "account", "administration", "catalog", "homepage"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split-document-root", action="store_true", help="Copy public assets to a separate disposable web directory.")
+    parser.add_argument("--shelf-label", action="store_true", help="Print and decode the catalog label over disposable loopback HTTPS (openssl, pdftoppm, zbarimg).")
     parser.add_argument("--runtime-root", type=Path, help="Serve an extracted cPanel archive using fixtures from this checkout.")
     parser.add_argument("suites", nargs="*", metavar="SUITE")
     args = parser.parse_args()
@@ -128,8 +131,29 @@ def main():
 
         # Laravel reads LARAVEL_STORAGE_PATH from $_ENV/$_SERVER. The HTTP SAPI
         # needs E enabled; getenv alone does not isolate storage_path().
-        start(["php", "-d", "variables_order=EGPCS", "-S", f"127.0.0.1:{http}", "-t", str(document_root), str(application / "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php")], "server.log", cwd=document_root, env=http_env)
-        start([chromium, "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", f"--remote-debugging-port={cdp}", f"--user-data-dir={root}/chromium", "about:blank"], "chromium.log")
+        router = application / "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+        chrome_flags = []
+        if args.shelf_label:
+            if "catalog" not in selected or not all(shutil.which(tool) for tool in ["openssl", "pdftoppm", "zbarimg"]):
+                raise RuntimeError("--shelf-label requires the catalog suite, OpenSSL, Poppler and ZBar.")
+            tls = free_port()
+            while tls in (http, cdp):
+                tls = free_port()
+            cert, key = root / "cert.pem", root / "key.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1",
+                            "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert], check=True, capture_output=True)
+            public_key = subprocess.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
+            pin = base64.b64encode(hashlib.sha256(public_key).digest()).decode()
+            chrome_flags.append(f"--ignore-certificate-errors-spki-list={pin}")
+            start(["node", str(base / "tests/fixtures/label-https.mjs"), str(tls), str(http), str(cert), str(key)], "tls.log")
+            http_env["APP_URL"] = f"https://127.0.0.1:{tls}"
+            # Only the synthetic router accepts the loopback bridge's TLS marker.
+            shim = root / "test-router.php"
+            shim.write_text("<?php if (isset($_SERVER['HTTP_X_FIXTURE_HTTPS'])) { $_SERVER['HTTPS'] = 'on'; } return require "
+                            + json.dumps(str(router)) + ";")
+            router = shim
+        start(["php", "-d", "variables_order=EGPCS", "-S", f"127.0.0.1:{http}", "-t", str(document_root), str(router)], "server.log", cwd=document_root, env=http_env)
+        start([chromium, *chrome_flags, "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", f"--remote-debugging-port={cdp}", f"--user-data-dir={root}/chromium", "about:blank"], "chromium.log")
         for _ in range(100):
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{cdp}/json/version", timeout=1):
@@ -147,6 +171,10 @@ def main():
             "ETHIONEXT_BROWSER_INFO": str(root / "browser-info.json"),
             "ETHIONEXT_BROWSER_ARTIFACTS": str(root / "screenshots"), "ETHIONEXT_BROWSER_EXPECT_EMPTY": "0",
         }
+        if args.shelf_label:
+            browser_env["ETHIONEXT_LABEL_ORIGIN"] = http_env["APP_URL"]
+            browser_env["ETHIONEXT_BROWSER_URL"] = http_env["APP_URL"]
+            browser_env["NODE_EXTRA_CA_CERTS"] = str(cert)
         for name in selected:
             result = subprocess.run(["node", f"tests/browser/{name}-smoke.mjs"], cwd=base, env=browser_env, capture_output=True, text=True)
             output = result.stdout + result.stderr

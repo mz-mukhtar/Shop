@@ -91,3 +91,9 @@ Pure numeric tests cover bounds, exact parsing, overflow, rounding, mixed units,
 Use `php -l` for changed PHP and Pint scoped to files owned by the current task. Pint's `--dirty` selection can override explicit file arguments; inspect its finder/configuration before formatting an already dirty checkout. Never format unrelated accumulated changes indiscriminately. Run `git diff --check` and review staged secrets/generated output before committing.
 
 Native-language quality, full assistive-technology testing, real outbound mail, provider topology/load, secure cookies and TLS, provider ImageMagick policy and host restore require separate evidence. See the [cPanel compatibility matrix](../operations/CPANEL_PREPRODUCTION.md#compatibility-matrix). Legacy-data conversion remains blocked for affected inventory. [Legacy inventory cutover](../operations/LEGACY_INVENTORY_CUTOVER.md)
+
+## Receiving, catalog search and shelf labels
+
+The inventory suite searches beyond 500 items, edits and cancels saved drafts, posts a mixed-unit receipt and reads saleable stock. The MariaDB suite races edit, cancellation and posting using independent connections. The homepage suite searches a fifteen-product synthetic catalog and follows a paginated shop profile at 360 px.
+
+For shelf-label acceptance install OpenSSL, Poppler (`pdftoppm`) and ZBar (`zbarimg`) on the test machine. Run `python3 tests/run-browser.py --shelf-label`. The option also works with `--split-document-root` and `--runtime-root`. It creates a disposable loopback TLS certificate, prints a PDF, rasterizes and decodes its QR, then opens the exact URL anonymously before and after changing the price and name. The PDF and raster are written under the reported disposable screenshots directory. Verify separately with printed stock and physical phones.

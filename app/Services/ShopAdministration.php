@@ -198,11 +198,21 @@ class ShopAdministration
             $tenant = Tenant::query()->whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             abort_unless($this->access->allows($actor, 'shop.settings.update', $tenant), 403);
-            if (array_key_exists('is_public_in_directory', $data)) {
+            if (array_key_exists('is_public_in_directory', $data) || array_key_exists('publish_working_hours', $data) || array_key_exists('confirm_public_contact', $data)) {
                 abort_unless($this->access->allows($actor, 'shop.publish', $tenant), 403);
             }
-            $safe = array_intersect_key($data, array_flip(['name', 'description', 'email', 'phone', 'address', 'working_hours', 'is_public_in_directory']));
-            $tenant->fill($safe)->save();
+            $safe = array_intersect_key($data, array_flip(['name', 'description', 'email', 'phone', 'address', 'working_hours', 'publish_working_hours', 'is_public_in_directory']));
+            $tenant->fill($safe);
+            if (array_key_exists('confirm_public_contact', $data) || $tenant->isDirty(['phone', 'email'])) {
+                $confirmed = (bool) ($data['confirm_public_contact'] ?? false);
+                $safe['confirm_public_contact'] = $confirmed;
+                if ($confirmed) {
+                    DB::table('public_shop_contacts')->updateOrInsert(['tenant_id' => $tenant->id], ['fingerprint' => $tenant->contactHash()]);
+                } else {
+                    DB::table('public_shop_contacts')->where('tenant_id', $tenant->id)->delete();
+                }
+            }
+            $tenant->save();
             $this->audit($actor, $tenant, 'shop.settings', ['fields' => array_keys($safe)]);
         }, 3);
     }

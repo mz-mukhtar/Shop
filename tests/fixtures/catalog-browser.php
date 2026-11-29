@@ -8,6 +8,7 @@ use App\Support\PlanEligibility;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 
 $database = (string) getenv('DB_DATABASE');
 if (getenv('ETHIONEXT_BROWSER_FIXTURE') !== '1' || getenv('DB_CONNECTION') !== 'sqlite' || ! preg_match('~\A/tmp/ethionext-phase3-[a-zA-Z0-9_]+/browser\.sqlite\z~', $database) || is_file($database)) {
@@ -30,9 +31,18 @@ $foreign = Tenant::factory()->create(['name' => 'Other browser shop', 'is_public
 $staff = User::factory()->create(['tenant_id' => $foreign->id]);
 $browser = User::factory()->unverified()->create(['name' => 'Browser Test Account', 'email' => 'browser@example.test', 'password' => 'Browser-Password-123']);
 $app->make(TenantContext::class)->runForTenant($browser->tenant, fn () => Product::factory()->create(['name' => 'Browser public product', 'selling_price' => '125.50']));
+$searchShop = Tenant::factory()->create(['name' => 'A Coffee Cooperative', 'category' => 'Coffee', 'phone' => '+251911000002']);
+$app->make(TenantContext::class)->runForTenant($searchShop, function (): void {
+    foreach (range(1, 15) as $number) {
+        Product::factory()->create(['name' => sprintf('Shelf coffee %02d', $number), 'selling_price' => '52.25']);
+    }
+});
 $catalogOwner = User::factory()->owner()->create(['name' => 'Catalog Owner', 'email' => 'catalog-owner@example.test', 'password' => 'Catalog-Owner-123']);
-$newShop = Tenant::factory()->create(['name' => 'Abdi Coffee and Household Supplies '.str_repeat('LongShopName', 5)]);
+$newShop = Tenant::factory()->create(['phone' => '+251911000001', 'name' => 'Abdi Coffee and Household Supplies '.str_repeat('LongShopName', 5)]);
 User::factory()->owner()->unverified()->create(['tenant_id' => $newShop->id, 'email' => 'new-owner@example.test', 'password' => 'New-Owner-123']);
+foreach ([$newShop, $searchShop] as $publicShop) {
+    DB::table('public_shop_contacts')->insert(['tenant_id' => $publicShop->id, 'fingerprint' => $publicShop->contactHash()]);
+}
 $cashier = User::factory()->create(['tenant_id' => $catalogOwner->tenant_id, 'role' => 'cashier', 'email' => 'catalog-cashier@example.test', 'password' => 'Catalog-Cashier-123']);
 $foreignProduct = $app->make(TenantContext::class)->runForTenant($foreign, fn () => Product::factory()->create(['name' => 'Foreign private product']));
 file_put_contents(dirname($database).'/browser-info.json', json_encode(['plan_id' => $plan->id, 'foreign_staff_id' => $staff->id, 'foreign_product_id' => $foreignProduct->id], JSON_THROW_ON_ERROR));

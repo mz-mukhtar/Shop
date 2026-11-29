@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import AccountLayout from '../../../Components/AccountLayout';
 import ListingStatus from '../../../Components/ListingStatus';
@@ -7,6 +8,15 @@ import { useTranslation } from '../../../hooks/useTranslation';
 export default function Show({ product, listing, permissions, mediaAvailable, indexUrl }) {
     const { t } = useTranslation();
     const image = useForm({ image: null });
+    const [copyState, setCopyState] = useState(null);
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(listing.publicUrl);
+            setCopyState('directory.copied');
+        } catch {
+            setCopyState('directory.copyManual');
+        }
+    }
     function upload(event) {
         event.preventDefault();
         const element = event.currentTarget;
@@ -38,6 +48,13 @@ export default function Show({ product, listing, permissions, mediaAvailable, in
                     </div>
                 </form> : <p role="status">{t('catalogui.media_unavailable')}</p>)}
                 {listing.preview && <Link href={listing.preview} className={buttonClass}>{t('owner.preview')}</Link>}
+                {listing.publicUrl && <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2"><button className={quietClass} onClick={copy}>{t('directory.copy')}</button>
+                    <Link className={quietClass} href={listing.labelUrl}>{t('directory.print')}</Link></div>
+                    {copyState && <p role="status">{t(copyState)}</p>}
+                    {copyState === 'directory.copyManual' && <input aria-label={t('directory.copy')} className={inputClass} readOnly value={listing.publicUrl} onFocus={e => e.target.select()} />}
+                </div>}
+                {listing.needsOrigin && <p>{t('directory.origin')}</p>}
             </div>
             <div className="min-w-0 space-y-4">
                 <dl className="grid grid-cols-[auto_1fr] gap-3 text-sm">

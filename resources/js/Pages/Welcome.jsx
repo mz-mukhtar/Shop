@@ -3,7 +3,7 @@ import ListingCard from '../Components/ListingCard';
 import { useEffect } from 'react';
 import { useTranslation } from '../hooks/useTranslation';
 
-export default function Welcome({ shops, plans, stats }) {
+export default function Welcome({ shops, plans, stats, filters }) {
     const { t, locale, changeLocale } = useTranslation();
     const { account, accountRoutes } = usePage().props;
 
@@ -28,7 +28,7 @@ export default function Welcome({ shops, plans, stats }) {
                 </div>
             </header>
             <main className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
-                <section className="py-14 sm:py-20">
+                <section className="py-6 sm:py-12">
                     <p className="mb-4 text-sm font-semibold tracking-wide text-emerald-800">{t('home.eyebrow')}</p>
                     <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-emerald-950 sm:text-6xl">{t('home.title')}</h1>
                     <p className="mt-6 max-w-2xl text-lg leading-relaxed text-stone-600">{t('home.intro')}</p>
@@ -36,16 +36,23 @@ export default function Welcome({ shops, plans, stats }) {
                 </section>
                 <section id="directory" aria-labelledby="directory-heading" className="scroll-mt-5">
                     <h2 id="directory-heading" className="mb-6 text-2xl font-semibold tracking-tight">{t('home.shops')}</h2>
+                    <form action="/" role="search" className="mb-6 grid items-end gap-3 rounded-xl bg-white p-4 sm:grid-cols-[2fr_1fr_auto]">
+                        <label className="font-medium">{t('directory.search')}<input className="mt-1 block min-h-11 w-full rounded-lg border px-3" name="q" type="search" defaultValue={filters.q} maxLength={100} /></label>
+                        <label className="font-medium">{t('directory.category')}<input className="mt-1 block min-h-11 w-full rounded-lg border px-3" name="category" defaultValue={filters.category} list="categories" maxLength={100} /></label>
+                        <datalist id="categories">{[...new Set(shops.data.map(shop => shop.category).filter(Boolean))].map(name => <option key={name} value={name} />)}</datalist>
+                        <button className="min-h-11 rounded-lg bg-emerald-900 px-5 font-semibold text-white">{t('directory.find')}</button>
+                        {(filters.q || filters.category) && <Link href="/" className="inline-flex min-h-11 items-center underline">{t('directory.clear')}</Link>}
+                    </form>
                     {shops.data.length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
-                            <h3 className="text-lg font-semibold">{t('home.empty')}</h3><p className="mt-2 text-stone-500">{t('home.emptyText')}</p>
+                            <h3 className="text-lg font-semibold">{t(filters.q || filters.category ? 'directory.noMatch' : 'home.empty')}</h3><p className="mt-2 text-stone-500">{filters.q || filters.category ? null : t('home.emptyText')}</p>
                         </div>
                     ) : <div className="space-y-8">{shops.data.map((shop) => (
                         <article key={shop.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
                             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-100 p-6">
                                 <div className="min-w-0 max-w-2xl break-words">
                                     {shop.category && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">{shop.category}</p>}
-                                    <h3 className="wrap-anywhere text-xl font-semibold">{shop.name}</h3>
+                                    <h3 className="wrap-anywhere text-xl font-semibold"><Link href={`/shops/${shop.id}`} className="inline-flex min-h-11 items-center underline">{shop.name}</Link></h3>
                                     {shop.description && <p className="mt-2 text-sm leading-relaxed text-stone-600">{shop.description}</p>}
                                     {shop.address && <p className="mt-2 text-sm text-stone-500">{shop.address}</p>}
                                 </div>
@@ -56,11 +63,11 @@ export default function Welcome({ shops, plans, stats }) {
                             </div>
                             {shop.products.length ? <ul className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-3">{shop.products.map((product) => (
                                 <li key={product.id} className="min-w-0">
-                                    <ListingCard product={product} />
+                                    <ListingCard product={product} href={`/shops/${shop.id}/products/${product.id}`} />
                                     <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${product.availability === 'in_stock' ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600'}`}><span className="sr-only">{t('home.availability')}: </span>{t(product.availability === 'in_stock' ? 'home.inStock' : 'home.outOfStock')}</p>
                                 </li>
                             ))}</ul> : <p className="p-6 text-sm text-stone-500">{t('home.noProducts')}</p>}
-                            {shop.product_count > shop.products.length && <p className="px-6 pb-5 text-xs text-stone-500">{t('home.selection', { shown: shop.products.length, total: shop.product_count })}</p>}
+                            {shop.product_count > shop.products.length && <p className="px-6 pb-5 text-xs text-stone-500"><Link href={`/shops/${shop.id}${filters.q && !shop.name.toLowerCase().includes(filters.q.toLowerCase()) ? '?q=' + encodeURIComponent(filters.q) : ''}`} className="inline-flex min-h-11 items-center underline">{t('directory.browse')} · {t('home.selection', { shown: shop.products.length, total: shop.product_count })}</Link></p>}
                         </article>
                     ))}</div>}
                     {shops.last_page > 1 && <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center justify-between gap-4 text-sm">

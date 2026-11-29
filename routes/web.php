@@ -22,6 +22,9 @@ Route::get('/media/products/{id}', [ProductMediaController::class, 'publicImage'
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
+Route::get('/shops/{shop}', [HomeController::class, 'profile'])->whereNumber('shop')->name('directory.shop');
+Route::get('/shops/{shop}/products/{item}', [HomeController::class, 'profile'])->whereNumber(['shop', 'item'])->name('directory.product');
+
 Route::post('/otp/send', [OtpController::class, 'send'])->middleware('throttle:otp.send')->name('otp.send');
 Route::post('/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:otp.verify')->name('otp.verify');
 
@@ -84,6 +87,7 @@ Route::prefix('shop')->name('shop.')->middleware(['auth', 'verified', 'tenant'])
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store')->middleware('throttle:administration.write');
         Route::get('/{product}', 'show')->name('show');
+        Route::get('/{product}/label', 'label')->name('label');
         Route::get('/{product}/preview', 'preview')->name('preview');
         Route::patch('/{product}/publication', 'publication')->name('publication')->middleware('throttle:administration.write');
         Route::get('/{product}/edit', 'edit')->name('edit');
