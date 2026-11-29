@@ -1,72 +1,50 @@
-import { Head, Link } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { Link } from '@inertiajs/react';
 import ListingCard, { ProductImage } from '../../Components/ListingCard';
+import { Availability, MarketPager, Storefront, primary, secondary } from '../../Components/Storefront';
 import { useTranslation } from '../../hooks/useTranslation';
-
-const action = 'inline-flex min-h-11 items-center rounded-lg px-4 font-semibold underline focus-visible:outline-2';
-
-export function DirectoryHeader() {
-    const { t, locale, changeLocale } = useTranslation();
-    useEffect(() => { document.documentElement.lang = locale; }, [locale]);
-    return <header className="border-b border-stone-200 bg-white">
-        <a href="#catalog" className="sr-only focus:not-sr-only">{t('home.shops')}</a>
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-            <Link className={action} href="/">EthioNext Shop</Link>
-            <select className="min-h-11 rounded-lg border px-2" aria-label={t('home.language')} value={locale} onChange={e => changeLocale(e.target.value)}>
-                <option value="en">English</option><option value="am">አማርኛ</option><option value="om">Afaan Oromo</option>
-            </select>
-        </div>
-    </header>;
-}
 
 function Contact({ shop }) {
     const { t } = useTranslation();
-    return <div className="my-3 flex flex-wrap gap-2">
-        {shop.phone && <a className={action + ' bg-emerald-900 text-white'} href={`tel:${shop.phone}`}>{t('home.call')}</a>}
-        {shop.email && <a className={action + ' border border-stone-300'} href={`mailto:${shop.email}`}>{t('home.email')}</a>}
-        {!shop.phone && !shop.email && <p className="text-sm">{shop.address || t('directory.noContact')}</p>}
-    </div>;
+    return <section className="space-y-2 text-sm">
+        {shop.address && <p>{shop.address}</p>}
+        <div className="flex flex-wrap gap-2">
+            {shop.phone && <a className={primary} href={`tel:${shop.phone}`}>{t('home.call')}</a>}
+            {shop.email && <a className={secondary} href={`mailto:${shop.email}`}>{t('home.email')}</a>}
+            {!shop.phone && !shop.email && !shop.address && <p>{t('directory.noContact')}</p>}
+        </div>
+        {Object.keys(shop.hours ?? {}).length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t('adminui.hours')}</summary>
+            <dl>{Object.entries(shop.hours).map(([day, value]) => <div className="flex gap-3" key={day}><dt>{day === 'Mon-Fri' ? t('adminui.Mon') + '–' + t('adminui.Fri') : t('adminui.' + day)}</dt><dd>{value}</dd></div>)}</dl>
+        </details>}
+    </section>;
 }
 
 export default function Catalog({ shop, product, products, q }) {
     const { t } = useTranslation();
     const shopPath = `/shops/${shop.id}`;
-    return <div className="min-h-screen bg-stone-50 text-stone-900">
-        <Head title={product?.name ?? shop.name} /><DirectoryHeader />
-        <main id="catalog" className="mx-auto max-w-5xl space-y-4 px-4 py-5 wrap-anywhere">
-            {product ? <>
-                <Link className="inline-flex min-h-11 items-center text-emerald-900 underline" href={shopPath}>{shop.name}</Link>
-                <h1 className="text-3xl font-semibold">{product.name}</h1>
-                <p className="text-2xl font-semibold">{product.price} ETB / {product.unit}</p>
-                <p>{t({ in_stock: 'home.inStock', out_of_stock: 'home.outOfStock', ask_shop: 'home.askShop' }[product.availability])}</p>
-                <Contact shop={shop} />
-                <ProductImage url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')} />
-                {product.description && <p className="whitespace-pre-wrap">{product.description}</p>}
-                <Link className={action} href={shopPath}>{t('directory.browse')}</Link>
-            </> : <>
-                <h1 className="text-3xl font-semibold">{shop.name}</h1>
-                {shop.description && <p>{shop.description}</p>}
-                {shop.address && <p>{shop.address}</p>}
-                <Contact shop={shop} />
-                {Object.keys(shop.hours).length > 0 && <details><summary className="cursor-pointer py-3 font-semibold">{t('adminui.hours')}</summary>
-                    <dl>{Object.entries(shop.hours).map(([day, value]) => <div className="flex gap-3" key={day}><dt>{day === 'Mon-Fri' ? t('adminui.Mon') + '–' + t('adminui.Fri') : t('adminui.' + day)}</dt><dd>{value}</dd></div>)}</dl>
-                </details>}
-                <h2 className="text-xl font-semibold">{t('catalogui.products')}</h2>
-                <form action={shopPath} role="search" className="flex flex-wrap items-end gap-2">
-                    <label className="min-w-0 flex-1 font-medium">{t('owner.product_name')}<input type="search" name="q" maxLength={100} defaultValue={q} className="mt-1 block min-h-11 w-full rounded-lg border px-3" /></label>
-                    <button className={action + ' bg-emerald-900 text-white'}>{t('directory.find')}</button>
-                    {q && <Link className={action} href={shopPath}>{t('directory.clear')}</Link>}
+    return <Storefront title={product?.name ?? shop.name}>
+        <main id="catalog" className="market-wrap py-5">
+            {product ? <article className="market-shop grid gap-5 md:grid-cols-2">
+                <div className="space-y-3 md:col-start-2 md:row-start-1">
+                    <Link className="inline-flex min-h-11 items-center font-semibold underline" href={shopPath}>{shop.name}</Link>
+                    <h1 className="market-title">{product.name}</h1>
+                    <p className="text-2xl font-semibold">{product.price} ETB / {product.unit}</p>
+                    <Availability value={product.availability}/><Contact shop={shop}/>
+                    {product.description && <p className="whitespace-pre-line">{product.description}</p>}
+                    <Link className={secondary} href={shopPath}>{t('directory.browse')}</Link>
+                </div>
+                <div className="aspect-[4/3] overflow-hidden rounded-xl md:col-start-1 md:row-start-1"><ProductImage key={product.image_url} url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')}/></div>
+            </article> : <>
+                <section className="market-shop grid items-start gap-4 sm:grid-cols-2"><div><h1 className="market-title">{shop.name}</h1>
+                    {shop.description && <p className="mt-2">{shop.description}</p>}</div><Contact shop={shop}/></section>
+                <h2 className="market-heading">{t('catalogui.products')}</h2>
+                <form action={shopPath} role="search" className="my-3 flex max-w-xl flex-wrap items-end gap-2">
+                    <label className="min-w-36 flex-1 text-sm font-semibold">{t('owner.product_name')}<input type="search" name="q" maxLength={100} defaultValue={q} className="market-input"/></label>
+                    <button className={primary}>{t('directory.find')}</button>{q && <Link className={secondary} href={shopPath}>{t('directory.clear')}</Link>}
                 </form>
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.data.map(item => <li key={item.id} className="min-w-0 rounded-xl border border-stone-200 bg-white p-4">
-                    <ListingCard product={item} heading="h3" href={`${shopPath}/products/${item.id}`} />
-                    <p>{t({ in_stock: 'home.inStock', out_of_stock: 'home.outOfStock', ask_shop: 'home.askShop' }[item.availability])}</p>
-                </li>)}</ul>
-                {!products.data.length && <p>{t(q ? 'directory.noMatch' : 'home.noProducts')}</p>}
-                {products.last_page > 1 && <nav className="flex flex-wrap items-center justify-between gap-3">
-                    {products.prev_page_url && <Link className={action} href={products.prev_page_url}>{t('home.previous')}</Link>}
-                    <span>{t('home.page',{current: products.current_page, last: products.last_page})}</span>
-                    {products.next_page_url && <Link className={action} href={products.next_page_url}>{t('home.next')}</Link>}
-                </nav>}
+                <ul className="market-grid">{products.data.map(item => <li key={item.id}><ListingCard product={item} heading="h3" href={`${shopPath}/products/${item.id}`}/></li>)}</ul>
+                {!products.data.length && <p className="market-shop">{t(q ? 'directory.noMatch' : 'home.noProducts')}</p>}
+                <MarketPager page={products}/>
             </>}
-        </main></div>;
+        </main>
+    </Storefront>;
 }

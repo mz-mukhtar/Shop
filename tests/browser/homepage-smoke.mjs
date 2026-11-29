@@ -71,7 +71,7 @@ try {
     }
     assert.equal(mounted.unfinished, false);
     const layouts = [];
-    for (const width of [360, 768, 1440]) {
+    for (const width of [320, 360, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
         await pause(100);
         const size = await evaluate('({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth })');
@@ -92,6 +92,8 @@ try {
     await waitFor(emptyExpected ? 'document.querySelector("#directory") && document.documentElement.lang === "en"' : 'document.querySelector("#directory article") && document.documentElement.lang === "en"');
     if (!emptyExpected) {
         await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
+        const positions = await evaluate("({search:document.querySelector('[name=q]').getBoundingClientRect().top, product:document.querySelector('#directory h4 a').getBoundingClientRect().top})");
+        assert.ok(positions.search < 350 && positions.product < 800, 'Search and merchandise must fit the first phone viewport.');
         async function search(name) {
             await evaluate(`document.querySelector('[name=q]').value = ${JSON.stringify(name)}; document.querySelector('[name=q]').focus()`);
             await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', text: '\r', code: 'Enter', windowsVirtualKeyCode: 13 });
@@ -108,6 +110,7 @@ try {
             assert.ok(await evaluate('document.documentElement.scrollWidth <= 360 && !document.body.innerText.includes("directory.")'));
         }
         if (process.env.ETHIONEXT_BROWSER_ARTIFACTS) {
+            await mkdir(process.env.ETHIONEXT_BROWSER_ARTIFACTS, { recursive: true });
             const shot = await send('Page.captureScreenshot', { format: 'png' });
             await writeFile(process.env.ETHIONEXT_BROWSER_ARTIFACTS + '/public-product-360.png', Buffer.from(shot.data, 'base64'));
         }

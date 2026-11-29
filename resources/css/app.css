@@ -7,3 +7,39 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+@font-face {
+    font-family: 'Instrument Sans';
+    src: url('../fonts/instrument-sans-regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Instrument Sans';
+    src: url('../fonts/instrument-sans-semibold.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@layer components {
+    .market-page { @apply min-h-screen bg-[#f6f6f0] text-[#172e26] wrap-anywhere; }
+    .market-wrap { @apply mx-auto w-full max-w-6xl px-4 sm:px-7 lg:px-10; }
+    .market-header { @apply border-b border-[#d6ded4] bg-white; }
+    .market-mark { @apply grid size-8 place-items-center rounded-lg bg-[#175742] text-xl font-semibold text-white; }
+    .market-title { @apply text-3xl leading-tight font-semibold tracking-tight sm:text-4xl; }
+    .market-heading { @apply text-2xl leading-tight font-semibold tracking-tight; }
+    .market-search { @apply my-4 rounded-2xl border border-[#d1dfcf] bg-[#e9f0e4] p-4 sm:my-6 sm:p-6; }
+    .market-action { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold; }
+    .market-input { @apply mt-1 block min-h-11 w-full rounded-lg border border-stone-400 bg-white px-3 text-base font-normal text-stone-950; }
+    .market-shop { @apply mb-4 rounded-2xl border border-[#d7dfd4] bg-white p-3 sm:p-5; }
+    .market-grid { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3; }
+    .market-grid > li { @apply min-w-0; }
+    .market-product { @apply grid h-full grid-cols-[5rem_1fr] gap-3 rounded-xl bg-[#f4f5ee] p-2 sm:block sm:p-3; }
+    .market-thumb { @apply aspect-square overflow-hidden rounded-lg sm:mb-2 sm:aspect-[5/3]; }
+    .market-image { @apply h-full w-full object-cover; }
+    .market-placeholder { @apply grid h-full w-full place-items-center bg-[#e5eade] text-[#72816a]; }
+    .market-stock { @apply mt-1 inline-block rounded px-2 py-1 text-xs font-semibold; }
+    .market-stock-in_stock { @apply bg-[#dcebdd] text-[#24513b]; }
+    .market-stock-ask_shop, .market-stock-out_of_stock { @apply bg-[#eae5d9] text-[#55462d]; }
+    :where(.market-page, .workspace) :focus-visible { @apply outline-2 outline-offset-2 outline-emerald-800; }
+}
