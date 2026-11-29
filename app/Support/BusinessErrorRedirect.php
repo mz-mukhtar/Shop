@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\InventoryReceipt;
+use App\Models\Product;
 use App\Models\StockCount;
 use App\Models\Tenant;
 use App\Models\User;
@@ -71,6 +72,7 @@ class BusinessErrorRedirect
     private function shopTarget(Request $request): ?array
     {
         return match ($request->route()->getName()) {
+            'shop.products.publication', 'shop.products.update', 'shop.products.image.store', 'shop.products.image.delete' => ['shop.products.show', ['catalog.view'], 'product', Product::class],
             'shop.receipts.store' => ['shop.receipts.create', ['inventory.receive', 'costs.view'], null, null],
             'shop.receipts.post' => ['shop.receipts.show', ['inventory.view', 'costs.view'], 'receipt', InventoryReceipt::class],
             'shop.receipts.create', 'shop.receipts.show' => ['shop.receipts.index', ['inventory.view', 'costs.view'], null, null],

@@ -1,11 +1,75 @@
 import { Link, useForm } from '@inertiajs/react';
+import { useRef } from 'react';
 import AccountLayout from '../../../Components/AccountLayout';
-import { Input, Errors, inputClass, buttonClass, quietClass } from '../../../Components/Catalog';
+import { Input, buttonClass, quietClass } from '../../../Components/Catalog';
 import { useTranslation } from '../../../hooks/useTranslation';
 
-export default function ProductForm({ product, categories, permissions, action, indexUrl }) {
+export default function ProductForm({ product, categories, action, indexUrl }) {
     const { t } = useTranslation();
-    const form = useForm({ name: product?.name || '', sku: product?.sku || '', barcode: product?.barcode || '', category_id: product?.category_id || '', description: product?.description || '', unit: product?.unit || 'pcs', selling_price: product?.selling_price || '0.00', specifications: product?.specifications || [], ...(product ? { lock_version: product.lock_version } : {}), ...(permissions.publish ? { is_published_publicly: product?.is_published_publicly || false } : {}) });
-    function submit(event) { event.preventDefault(); form[product ? 'patch' : 'post'](action); }
-    return <AccountLayout title={product ? 'catalogui.edit_product' : 'catalogui.create_product'} wide><Link href={indexUrl} className="text-sm text-emerald-900 underline">{t('catalogui.products')}</Link>{product?.archived ? <p className="mt-6">{t('catalogui.archived_edit')}</p> : <form onSubmit={submit} className="mt-6 space-y-6"><Errors errors={form.errors} /><div className="grid gap-5 sm:grid-cols-2"><Input name="name" form={form} required maxLength={255} /><Input name="sku" form={form} required maxLength={64} /><Input name="barcode" form={form} maxLength={64} /><label className="text-sm font-medium">{t('catalogui.category')}<select name="category_id" value={form.data.category_id} onChange={e => form.setData('category_id', e.target.value)} className={`${inputClass} mt-2`}><option value="">{t('catalogui.none')}</option>{product?.category_id && !categories.some(c => c.id === product.category_id) && <option value={product.category_id}>{product.category_name}</option>}{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><Input name="selling_price" form={form} required inputMode="decimal" /><label className="text-sm font-medium">{t('catalogui.unit')}<select name="unit" value={form.data.unit} onChange={e => form.setData('unit', e.target.value)} className={`${inputClass} mt-2`}><option value="pcs">{t('catalogui.pcs')}</option><option value="kg">{t('catalogui.kg')}</option>{product && !['pcs', 'kg'].includes(product.unit) && <option value={product.unit}>{product.unit}</option>}</select></label></div><Input name="description" form={form} multiline rows={4} maxLength={8000} /><fieldset className="rounded-xl border border-stone-200 p-4"><legend className="px-2 font-medium">{t('catalogui.specifications')}</legend><div className="space-y-3">{form.data.specifications.map((spec, index) => <div key={index} className="flex flex-wrap gap-2"><input aria-label={t('catalogui.spec_key')} placeholder={t('catalogui.spec_key')} value={spec.key} onChange={e => form.setData('specifications', form.data.specifications.map((s, i) => i === index ? { ...s, key: e.target.value } : s))} className={`${inputClass} flex-1 basis-40`} maxLength={40} /><input aria-label={t('catalogui.spec_value')} placeholder={t('catalogui.spec_value')} value={spec.value} onChange={e => form.setData('specifications', form.data.specifications.map((s, i) => i === index ? { ...s, value: e.target.value } : s))} className={`${inputClass} flex-1 basis-40`} maxLength={200} /><button type="button" className={quietClass} onClick={() => form.setData('specifications', form.data.specifications.filter((_, i) => i !== index))}>{t('catalogui.remove')}</button></div>)}</div><button type="button" disabled={form.data.specifications.length >= 20} className={`${quietClass} mt-3`} onClick={() => form.setData('specifications', [...form.data.specifications, { key: '', value: '' }])}>{t('catalogui.add_spec')}</button></fieldset>{permissions.publish && <label className="flex items-center gap-3 text-sm"><input type="checkbox" name="is_published_publicly" checked={form.data.is_published_publicly} onChange={e => form.setData('is_published_publicly', e.target.checked)} className="size-4 accent-emerald-900" />{t('catalogui.publish')}</label>}<div className="flex flex-wrap gap-3"><button disabled={form.processing} className={buttonClass}>{t(form.processing ? 'authui.working' : 'catalogui.save')}</button><Link className={quietClass} href={indexUrl}>{t('catalogui.cancel')}</Link></div></form>}</AccountLayout>;
+    const optional = useRef(null);
+    const element = useRef(null);
+    const summary = useRef(null);
+    const form = useForm({
+        name: product?.name ?? '', selling_price: product?.selling_price ?? '', unit: product?.unit ?? 'pcs',
+        sku: product?.sku ?? '', description: product?.description ?? '', barcode: product?.barcode ?? '',
+        category_id: product?.category_id ?? '', specifications: product?.specifications ?? [],
+        ...(product ? { lock_version: product.lock_version } : {}),
+    });
+    const hasDetails = Boolean(product?.description || product?.category_id || product?.barcode || product?.specifications.length);
+    function submit(event) {
+        event.preventDefault();
+        if (form.processing) return;
+        form[product ? 'patch' : 'post'](action, {
+            onError(errors) {
+                if (Object.keys(errors).some(key => ['description', 'category_id', 'barcode', 'specifications'].includes(key.split('.')[0]))) {
+                    optional.current.open = true;
+                }
+                requestAnimationFrame(() => (element.current?.querySelector('[aria-invalid=true]') || summary.current)?.focus());
+            },
+        });
+    }
+    function specification(index, key, value) {
+        form.setData('specifications', form.data.specifications.map((row, i) => i === index ? { ...row, [key]: value } : row));
+    }
+    return <AccountLayout title={product ? 'catalogui.edit_product' : 'catalogui.create_product'} wide>
+        {product?.archived ? <p>{t('catalogui.archived_edit')}</p> : <form ref={element} noValidate onSubmit={submit} className="max-w-2xl space-y-5">
+            {Object.keys(form.errors).length > 0 && <p ref={summary} tabIndex={-1} role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{t('owner.check_fields')}</p>}
+            <Input name="name" label="owner.product_name" form={form} required maxLength={255} />
+            <div className="grid gap-5 sm:grid-cols-2">
+                <Input name="selling_price" form={form} required inputMode="decimal" placeholder="125.50" />
+                <Input name="unit" form={form}>
+                    <option value="pcs">{t('catalogui.pcs')}</option><option value="kg">{t('catalogui.kg')}</option>
+                    {product && !['pcs', 'kg'].includes(product.unit) && <option>{product.unit}</option>}
+                </Input>
+            </div>
+            <Input name="sku" form={form} required maxLength={64} hint="catalogui.code_help" />
+            <details ref={optional} open={hasDetails || undefined} className="rounded-lg border border-stone-200 px-4">
+                <summary className="cursor-pointer py-3 font-semibold">{t('owner.optional')}</summary>
+                <div className="space-y-4 pb-4">
+                    <Input name="description" form={form} multiline rows={3} maxLength={8000} />
+                    <Input name="category_id" label="catalogui.category" form={form}>
+                        <option value="">{t('catalogui.none')}</option>
+                        {product?.category_id && !categories.some(c => c.id === product.category_id) && <option value={product.category_id}>{product.category_name}</option>}
+                        {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+                    </Input>
+                    <Input name="barcode" form={form} maxLength={64} />
+                    <fieldset className="space-y-3"><legend className="font-medium">{t('catalogui.specifications')}</legend>
+                        {form.errors.specifications && <p className="text-sm text-red-800">{t('catalogui.invalid_specs')}</p>}
+                        {form.data.specifications.map((spec, index) => <div key={index} className="grid gap-2 sm:grid-cols-2">
+                            {['key', 'value'].map(key => {
+                                const name = `specifications.${index}.${key}`;
+                                return <Input key={key} name={name} label={`catalogui.spec_${key}`} form={form} value={spec[key]}
+                                    onChange={e => specification(index, key, e.target.value)} maxLength={key === 'key' ? 40 : 200} />;
+                            })}
+                            <button type="button" className={quietClass} onClick={() => form.setData('specifications', form.data.specifications.filter((_, i) => i !== index))}>{t('catalogui.remove')}</button>
+                        </div>)}
+                        <button type="button" disabled={form.data.specifications.length >= 20} className={quietClass}
+                            onClick={() => form.setData('specifications', [...form.data.specifications, { key: '', value: '' }])}>{t('catalogui.add_spec')}</button>
+                    </fieldset>
+                </div>
+            </details>
+            <div className="flex flex-wrap gap-3"><button disabled={form.processing} className={buttonClass}>{t(form.processing ? 'authui.working' : 'catalogui.save')}</button>
+                <Link className={quietClass} href={product?.url || indexUrl}>{t('catalogui.cancel')}</Link></div>
+        </form>}
+    </AccountLayout>;
 }

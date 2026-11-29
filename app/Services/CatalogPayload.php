@@ -12,12 +12,10 @@ class CatalogPayload
     public function product(Product $product, bool $detail = false): array
     {
         $data = $product->only(['id', 'name', 'sku', 'barcode', 'unit', 'selling_price', 'is_published_publicly', 'lock_version']);
-        if ($product->selling_price_minor !== null) {
-            $data['selling_price'] = Exact::format((int) $product->selling_price_minor, 2);
-        }
+        $data['selling_price'] = $this->price($product);
         $data += ['archived' => $product->archived_at !== null, 'category_id' => $product->category_id, 'category_name' => $product->category?->name,
             'url' => route('shop.products.show', $product), 'edit_url' => route('shop.products.edit', $product), 'lifecycle_url' => route('shop.products.lifecycle', $product),
-            'image_url' => $product->image_path ? route('shop.products.image', $product) : null];
+            'image_url' => $this->imageUrl($product)];
         if ($detail) {
             $specifications = [];
             foreach (is_array($product->parameters_json['catalog_specs_v1'] ?? null) ? $product->parameters_json['catalog_specs_v1'] : [] as $key => $value) {
@@ -33,6 +31,18 @@ class CatalogPayload
         }
 
         return $data;
+    }
+
+    public function imageUrl(Product $product): ?string
+    {
+        return $product->image_path
+            ? route('shop.products.image', $product).'?v='.$product->lock_version
+            : app(PublicDirectoryQuery::class)->image($product->image_url);
+    }
+
+    public function price(Product $product): string
+    {
+        return $product->selling_price_minor === null ? (string) $product->selling_price : Exact::format((int) $product->selling_price_minor, 2);
     }
 
     /** @return array<string,mixed> */

@@ -31,7 +31,7 @@ class ProductMediaController extends Controller
     public function store(Request $request, Product $product, ProductMedia $media): RedirectResponse
     {
         Gate::authorize('update', $product);
-        $data = $request->validate(['image' => ['required', 'file', 'max:2048'], 'lock_version' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate(['image' => ['required', 'file', 'max:2048'], 'lock_version' => ['required', 'integer', 'min:1']], ['image.*' => 'catalogui.image_help']);
         $media->replace($request->user(), $product, $request->file('image'), (int) $data['lock_version']);
 
         return redirect()->route('shop.products.show', $product)->with('status', 'catalogui.saved');

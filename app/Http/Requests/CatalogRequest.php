@@ -13,6 +13,22 @@ class CatalogRequest extends FormRequest
         return Gate::allows($this->routeIs('shop.suppliers.*') ? 'suppliers.manage' : 'catalog.manage');
     }
 
+    /** @return array<string,string> */
+    public function messages(): array
+    {
+        if (! $this->routeIs('shop.products.*')) {
+            return [];
+        }
+
+        return [
+            'selling_price.*' => 'catalogui.price_help',
+            'sku.*' => 'catalogui.code_help', 'barcode.*' => 'catalogui.code_help',
+            'specifications.*.key.*' => 'catalogui.spec_key_help',
+            'specifications.*.value.*' => 'catalogui.spec_value_help',
+            'name.*' => 'catalogui.name_help',
+        ];
+    }
+
     protected function prepareForValidation(): void
     {
         $normalized = [];

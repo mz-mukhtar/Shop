@@ -31,6 +31,8 @@ $staff = User::factory()->create(['tenant_id' => $foreign->id]);
 $browser = User::factory()->unverified()->create(['name' => 'Browser Test Account', 'email' => 'browser@example.test', 'password' => 'Browser-Password-123']);
 $app->make(TenantContext::class)->runForTenant($browser->tenant, fn () => Product::factory()->create(['name' => 'Browser public product', 'selling_price' => '125.50']));
 $catalogOwner = User::factory()->owner()->create(['name' => 'Catalog Owner', 'email' => 'catalog-owner@example.test', 'password' => 'Catalog-Owner-123']);
+$newShop = Tenant::factory()->create(['name' => 'Abdi Coffee and Household Supplies '.str_repeat('LongShopName', 5)]);
+User::factory()->owner()->unverified()->create(['tenant_id' => $newShop->id, 'email' => 'new-owner@example.test', 'password' => 'New-Owner-123']);
 $cashier = User::factory()->create(['tenant_id' => $catalogOwner->tenant_id, 'role' => 'cashier', 'email' => 'catalog-cashier@example.test', 'password' => 'Catalog-Cashier-123']);
 $foreignProduct = $app->make(TenantContext::class)->runForTenant($foreign, fn () => Product::factory()->create(['name' => 'Foreign private product']));
 file_put_contents(dirname($database).'/browser-info.json', json_encode(['plan_id' => $plan->id, 'foreign_staff_id' => $staff->id, 'foreign_product_id' => $foreignProduct->id], JSON_THROW_ON_ERROR));

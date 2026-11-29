@@ -12,6 +12,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -38,6 +39,20 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (ValidationException $exception, Request $request): void {
+            // Private pages suppress the referrer. A previous full-page visit may be the login screen.
+            $product = $request->route('product');
+            $destination = match ($request->route()?->getName()) {
+                'shop.products.store' => route('shop.products.create'),
+                'shop.products.update' => route('shop.products.edit', $product),
+                'shop.products.image.store', 'shop.products.image.delete' => route('shop.products.show', $product),
+                'shop.products.publication' => route('shop.products.preview', $product),
+                default => null,
+            };
+            if ($destination !== null) {
+                $exception->redirectTo($destination);
+            }
+        });
         $exceptions->render(function (HttpException $exception, Request $request): ?Response {
             if ($response = app(BusinessErrorRedirect::class)->render($request, $exception)) {
                 return $response;

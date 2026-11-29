@@ -5,19 +5,40 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\OtpPurpose;
 use App\Services\OtpService;
+use App\Support\PlanEligibility;
+use App\Support\TenantContext;
+use App\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AccountController extends Controller
 {
-    public function show(Request $request): Response
+    public function show(Request $request, PlanEligibility $plans, TenantContext $context): Response
     {
         Inertia::encryptHistory();
 
-        return Inertia::render('Auth/Account', ['accessStatus' => $request->user()->tenant?->status ?? 'unassigned']);
+        $tenant = $request->user()->tenant;
+        $status = match (true) {
+            ! $tenant => 'unassigned',
+            $tenant->status !== 'active' => $tenant->status,
+            ! $plans->valid($tenant, true) => 'plan_blocked',
+            $plans->expired($tenant) => 'expired',
+            default => 'active',
+        };
+
+        $actor = $request->user();
+        $role = UserRole::tryFrom((string) $actor->role);
+        $canOpen = in_array($status, ['active', 'expired'], true) && $role && $role !== UserRole::SuperAdmin
+            && $context->runForUser($actor, fn (): bool => Gate::allows('shop.view'));
+
+        return Inertia::render('Auth/Account', [
+            'accessStatus' => $status,
+            'shopUrl' => $canOpen ? route('shop.home') : null,
+        ]);
     }
 
     public function verification(Request $request): Response|RedirectResponse

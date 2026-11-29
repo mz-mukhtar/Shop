@@ -140,6 +140,19 @@ class CatalogService
         });
     }
 
+    public function setPublication(User $actor, Product $product, bool $published, int $version): void
+    {
+        $this->coordinated($actor, 'catalog.publish', function () use ($actor, $product, $published, $version): void {
+            $current = Product::query()->lockForUpdate()->findOrFail($product->id);
+            abort_unless($this->access->allows($actor, 'catalog.manage', $current), 403);
+            $this->version($current, ['lock_version' => $version]);
+            abort_if($current->archived_at !== null, 409, 'catalogui.archived_edit');
+            $current->is_published_publicly = $published;
+            $current->lock_version++;
+            $current->save();
+        });
+    }
+
     public function identifiers(string $sku, ?string $barcode, ?int $except = null): void
     {
         $values = array_filter([$sku, $barcode], fn (?string $value): bool => $value !== null);

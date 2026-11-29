@@ -26,8 +26,7 @@ class PublicDirectoryQuery
         $hasPlanSchema = in_array('staff_invitations', $tables, true);
         $publicShops = Tenant::query()->where('status', TenantStatus::Active->value)->where('is_public_in_directory', true);
         if ($hasPlanSchema) {
-            $publicShops->whereNotNull('plan_id')->where('plan_snapshot_json->schema_version', 1)->where('plan_snapshot_json->features->live_showcase', true)
-                ->where('assignment_starts_at', '<=', now())->where(fn (Builder $query) => $query->whereNull('assignment_ends_at')->orWhere('assignment_ends_at', '>', now()));
+            $this->withDirectoryPlan($publicShops);
         } else {
             $publicShops->whereRaw('1 = 0');
         }
@@ -86,13 +85,31 @@ class PublicDirectoryQuery
         return ['shops' => $shops->toArray(), 'plans' => $plans, 'stats' => ['shops' => $shops->total(), 'products' => (int) $totals->products]];
     }
 
+    public function shopBlocker(Tenant $tenant): ?string
+    {
+        if ($tenant->status !== TenantStatus::Active->value) {
+            return 'inactive_shop';
+        }
+        if (! $this->withDirectoryPlan(Tenant::query()->whereKey($tenant->id))->exists()) {
+            return 'directory_plan';
+        }
+
+        return $tenant->is_public_in_directory ? null : 'hidden_shop';
+    }
+
+    private function withDirectoryPlan(Builder $shops): Builder
+    {
+        return $shops->whereNotNull('plan_id')->where('plan_snapshot_json->schema_version', 1)->where('plan_snapshot_json->features->live_showcase', true)
+            ->where('assignment_starts_at', '<=', now())->where(fn (Builder $query) => $query->whereNull('assignment_ends_at')->orWhere('assignment_ends_at', '>', now()));
+    }
+
     private function phone(?string $phone): ?string
     {
         return $phone !== null && preg_match('/\A\+?[0-9][0-9 ()-]{5,30}\z/', $phone)
             ? preg_replace('/[^+0-9]/', '', $phone) : null;
     }
 
-    private function image(?string $url): ?string
+    public function image(?string $url): ?string
     {
         if ($url === null || strlen($url) > 2048 || preg_match('/[\x00-\x20]/', $url)) {
             return null;

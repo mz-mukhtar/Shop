@@ -1,15 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import ListingCard from '../Components/ListingCard';
+import { useEffect } from 'react';
 import { useTranslation } from '../hooks/useTranslation';
-
-function ProductImage({ url, name, fallback }) {
-    const [failed, setFailed] = useState(false);
-
-    if (!url || failed) {
-        return <div role="img" aria-label={fallback} className="flex h-40 items-center justify-center rounded-xl bg-stone-100 text-emerald-800"><svg aria-hidden="true" viewBox="0 0 48 48" className="h-12 w-12 fill-none stroke-current" strokeWidth="1.5"><path d="m9 16 15-8 15 8v17l-15 8-15-8Z" /><path d="m9 16 15 8 15-8M24 24v17M16 12l15 8" /></svg></div>;
-    }
-    return <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-40 w-full rounded-xl bg-stone-100 object-contain p-3" />;
-}
 
 export default function Welcome({ shops, plans, stats }) {
     const { t, locale, changeLocale } = useTranslation();
@@ -53,7 +45,7 @@ export default function Welcome({ shops, plans, stats }) {
                             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-100 p-6">
                                 <div className="min-w-0 max-w-2xl break-words">
                                     {shop.category && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">{shop.category}</p>}
-                                    <h3 className="text-xl font-semibold">{shop.name}</h3>
+                                    <h3 className="wrap-anywhere text-xl font-semibold">{shop.name}</h3>
                                     {shop.description && <p className="mt-2 text-sm leading-relaxed text-stone-600">{shop.description}</p>}
                                     {shop.address && <p className="mt-2 text-sm text-stone-500">{shop.address}</p>}
                                 </div>
@@ -64,10 +56,7 @@ export default function Welcome({ shops, plans, stats }) {
                             </div>
                             {shop.products.length ? <ul className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-3">{shop.products.map((product) => (
                                 <li key={product.id} className="min-w-0">
-                                    <ProductImage key={product.image_url ?? product.id} url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')} />
-                                    <h4 className="mt-4 break-words font-medium">{product.name}</h4>
-                                    {product.description && <p className="mt-1 line-clamp-2 text-sm text-stone-500">{product.description}</p>}
-                                    <p className="mt-3 font-semibold tabular-nums">{product.price} <span className="text-xs font-normal text-stone-500">ETB / {product.unit}</span></p>
+                                    <ListingCard product={product} />
                                     <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${product.availability === 'in_stock' ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600'}`}><span className="sr-only">{t('home.availability')}: </span>{t(product.availability === 'in_stock' ? 'home.inStock' : 'home.outOfStock')}</p>
                                 </li>
                             ))}</ul> : <p className="p-6 text-sm text-stone-500">{t('home.noProducts')}</p>}
