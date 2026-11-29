@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Services\CashCheckout;
+use App\Services\CustomerReturns;
 use App\Services\RetailLedger;
 use App\Support\Exact;
 use App\Support\PlanEligibility;
@@ -80,7 +81,7 @@ class SalesController extends Controller
         $sale = Sale::query()->whereNotNull('policy_version')->findOrFail($id);
         abort_unless($ledger->access->allows($request->user(), 'sales.view', $sale), 403);
 
-        return Inertia::render('Shop/Sales/Receipt', ['sale' => $sale->only(['id', 'sold_at', 'reference_no', 'subtotal_minor', 'tax_amount_minor', 'total_minor', 'currency']),
+        return Inertia::render('Shop/Sales/Receipt', ['canReturn' => app(CustomerReturns::class)->eligible($request->user(), app(CustomerReturns::class)->settings()['mode']), 'sale' => $sale->only(['id', 'sold_at', 'reference_no', 'subtotal_minor', 'tax_amount_minor', 'total_minor', 'currency']),
             'lines' => $ledger->table('sale_lines')->where('sale_id', $id)->orderBy('id')->get(['description', 'unit_snapshot', 'qty_milli', 'unit_price_minor', 'line_total_minor', 'line_tax_minor']),
             'payment' => $ledger->table('cash_payments')->where('sale_id', $id)->firstOrFail(['tender_minor', 'change_minor', 'retained_minor'])]);
     }

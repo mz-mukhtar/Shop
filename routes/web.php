@@ -14,6 +14,7 @@ use App\Http\Controllers\Shop\DirectoryResourceController;
 use App\Http\Controllers\Shop\InventoryController;
 use App\Http\Controllers\Shop\PortalController;
 use App\Http\Controllers\Shop\ReceiptController;
+use App\Http\Controllers\Shop\ReturnsController;
 use App\Http\Controllers\Shop\SalesController;
 use App\Http\Controllers\Shop\StaffController;
 use App\Http\Controllers\Shop\StockCountController;
@@ -60,6 +61,10 @@ Route::prefix('platform/shops')->name('platform.shops.')->middleware(['auth', 'v
 });
 Route::prefix('shop')->name('shop.')->middleware(['auth', 'verified', 'tenant'])->group(function (): void {
     Route::get('/', [PortalController::class, 'index'])->name('home');
+    Route::get('/settings/returns', [ReturnsController::class, 'settings'])->name('returns.settings');
+    Route::post('/settings/returns', [ReturnsController::class, 'save']);
+    Route::get('/returns', [ReturnsController::class, 'index'])->name('returns.index');
+    Route::post('/returns/{action}/{id}', [ReturnsController::class, 'act'])->whereIn('action', ['request', 'edit', 'approve', 'post'])->whereNumber('id');
     Route::prefix('sales')->name('sales.')->controller(SalesController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::get('/lookup', 'lookup')->name('lookup');

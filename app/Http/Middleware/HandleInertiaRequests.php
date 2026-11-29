@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\CustomerReturns;
 use App\Services\RetailLedger;
 use App\Support\Capabilities;
 use App\Support\TenantContext;
@@ -84,6 +85,11 @@ class HandleInertiaRequests extends Middleware
                         $own = $ledger->scope($user);
                         if ($access->allows($user, 'sales.view', $own) || $access->allows($user, 'cash.session.open_close', $own, true)) {
                             $navigation[] = ['label' => 'retail.sales', 'url' => route('shop.sales.index')];
+                        }
+
+                        $returns = app(CustomerReturns::class);
+                        if ($returns->eligible($user, 'one') || $returns->eligible($user, 'two')) {
+                            $navigation[] = ['label' => 'retail.returns', 'url' => route('shop.returns.index')];
                         }
 
                         return $navigation;

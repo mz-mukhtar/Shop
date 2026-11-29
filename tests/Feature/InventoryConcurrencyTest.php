@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\CashCheckout;
+use App\Services\CustomerReturns;
 use App\Services\InventoryService;
 use App\Services\RetailLedger;
 use App\Support\TenantContext;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
+use Tests\Concerns\BuildsCashSales;
 use Tests\TestCase;
 
 class InventoryConcurrencyTest extends TestCase
@@ -172,6 +174,53 @@ class InventoryConcurrencyTest extends TestCase
             $this->assertSame(200000 * (1 - $sold), (int) DB::table('inventory_batch_items')->sum('purchase_remaining_cost4'));
             $this->assertSame(10000 + 5000 * $sold, $ledger->expected($session));
         });
+    }
+
+    use BuildsCashSales;
+
+    #[DataProvider('refundRaces')]
+    public function test_cash_refund_competes_under_tenant_lock(string $case): void
+    {
+        $owner = User::factory()->owner()->create();
+        $product = $this->stock($owner);
+        $session = $this->open($owner, $owner);
+        $this->withinTenant($owner->tenant, function () use ($owner, $product, $session, $case): void {
+            $key = fn () => (string) Str::uuid();
+            $checkout = app(CashCheckout::class);
+            $cart = ['session' => $session, 'lines' => [['unit' => 'pcs', 'quantity' => '3', 'product_id' => $product->id]]];
+            $sale = $checkout->post($owner, $cart + ['operation_key' => $key(), 'token' => $checkout->quote($owner, $cart)['token'], 'tender' => '350'])['id'];
+            $returns = app(CustomerReturns::class);
+            $returns->manage($owner, $key(), ['mode' => 'one', 'staff' => []]);
+            $request = function () use ($returns, $owner, $sale, $session, $key): array {
+                $id = $returns->act($owner, 'request', $sale, ['operation_key' => $key(), 'session' => $session, 'reason' => 'Return', 'evidence' => 'Inspected', 'items' => [['line' => DB::table('sale_lines')->value('id'), 'quantity' => '3', 'disposition' => 'resellable']]])['id'];
+                $returns->act($owner, 'approve', $id, ['version' => 1, 'operation_key' => $key()]);
+
+                return ['action' => 'refund', 'actor' => $owner->id, 'target' => $id, 'payload' => ['version' => 1, 'operation_key' => $key()]];
+            };
+            $a = $request();
+            $b = match ($case) {
+                'capacity' => $request(),
+                'close' => ['action' => 'close', 'actor' => $owner->id, 'payload' => ['operation_key' => $key(), 'session' => $session, 'amount' => '400']],
+                'withdraw' => ['action' => 'withdraw', 'actor' => $owner->id, 'payload' => ['operation_key' => $key(), 'session' => $session, 'amount' => '400', 'reason' => 'Bank']],
+            };
+            $results = $this->race([$a, $b]);
+            $count = DB::table('customer_returns')->where('status', 'posted')->count();
+            $this->assertSame($count, DB::table('cash_entries')->where('kind', 'refund')->count());
+            $this->assertSame(2 * $count, DB::table('return_allocations')->count());
+            $this->assertSame(2000 + 3000 * $count, (int) DB::table('inventory_batch_items')->sum('qty_remaining_milli'));
+            $this->assertSame(1000000 + 1300000 * $count, (int) DB::table('inventory_batch_items')->sum('purchase_remaining_cost4'));
+            $this->assertSame(40000 - 30000 * $count - ($case === 'withdraw' && $results[1]['ok'] ? 40000 : 0), app(RetailLedger::class)->expected($session));
+            if ($case === 'close') {
+                $this->assertTrue($results[1]['ok']);
+            } else {
+                $this->assertCount(1, array_filter($results, fn ($r) => $r['ok']));
+            }
+        });
+    }
+
+    public static function refundRaces(): array
+    {
+        return [['capacity'], ['close'], ['withdraw']];
     }
 
     public static function retailRaces(): array

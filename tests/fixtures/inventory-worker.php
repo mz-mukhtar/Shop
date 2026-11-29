@@ -4,6 +4,7 @@ use App\Models\StockMovement;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\CashCheckout;
+use App\Services\CustomerReturns;
 use App\Services\InventoryService;
 use App\Services\RetailLedger;
 use App\Services\ShopAdministration;
@@ -34,6 +35,10 @@ try {
         $app->make(TenantContext::class)->runForUser($actor, function () use ($app, $data, $actor): void {
             if ($data['action'] === 'sale') {
                 $app->make(CashCheckout::class)->post($actor, $data['payload']);
+            } elseif ($data['action'] === 'refund') {
+                $app->make(CustomerReturns::class)->act($actor, 'post', $data['target'], $data['payload']);
+            } elseif ($data['action'] === 'withdraw') {
+                $app->make(RetailLedger::class)->drawer($actor, 'cash.out', $data['payload']);
             } elseif ($data['action'] === 'close') {
                 $app->make(RetailLedger::class)->drawer($actor, 'cash.close', $data['payload']);
             } elseif ($data['action'] === 'disable') {

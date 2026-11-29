@@ -34,6 +34,7 @@ class Capabilities
         'sales.override' => ['owner', 'manager'],
         'sales.below_cost' => ['owner'],
         'sales.refund' => ['owner', 'manager'],
+        'sales.delegated_refund' => ['storekeeper'],
         'cash.session.open_close' => ['owner', 'manager', 'cashier'],
         'cash.entries.view' => ['owner', 'manager', 'cashier', 'accountant'],
         'cash.tills.manage' => ['owner'],
@@ -109,11 +110,20 @@ class Capabilities
             return false;
         }
         foreach ($permissions['denied'] ?? [] as $denied) {
-            if (! is_string($denied) || ! isset(self::ROLES[$denied]) || str_starts_with($denied, 'platform.') || $denied === $capability) {
+            if (! is_string($denied) || ! isset(self::ROLES[$denied]) || str_starts_with($denied, 'platform.') || $denied === $capability || ($capability === 'sales.delegated_refund' && $denied === 'sales.refund')) {
+                return false;
+            }
+        }
+        if ($capability === 'sales.delegated_refund') {
+            $event = DB::table('return_settings_events')->where('tenant_id', $tenant->id)->latest('id')->value('selected');
+            if (! $event || ! in_array($user->id, json_decode($event, true, flags: JSON_THROW_ON_ERROR)['staff'], true)) {
                 return false;
             }
         }
         if ($this->plans->expired($tenant)) {
+            if ($reconcileCash && in_array($capability, ['sales.refund', 'sales.delegated_refund'], true)) {
+                return ($tenant->plan_snapshot_json['features']['walk_in_pos'] ?? false) === true;
+            }
             if ($reconcileCash && in_array($capability, ['cash.session.open_close', 'cash.entries.view', 'cash.review'], true)) {
                 return true;
             }
