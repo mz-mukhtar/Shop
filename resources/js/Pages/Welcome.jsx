@@ -25,12 +25,12 @@ export default function Welcome({ shops, plans, stats, filters }) {
                 {filtered && <Link className={secondary} href="/">{t('directory.clear')}</Link>}
             </section>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="market-heading">{t('home.shops')}</h2><span className="text-sm text-stone-600">{t('home.publicTotals',stats)}</span></div>
-            <div className="market-results">{shops.data.map(shop=><article className="market-shop" key={shop.id}>
+            <div className="market-results">{shops.data.map((shop, shopIndex)=><article className="market-shop" key={shop.id}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
                     <div className="min-w-0"><h3 className="text-xl font-semibold"><Link href={'/shops/'+shop.id} className="inline-flex min-h-11 items-center hover:underline">{shop.name}</Link></h3>
                     {shop.address && <p className="text-sm text-stone-600">{shop.address}</p>}</div>
                 </div>
-                {shop.products.length ? <ul className="market-grid">{shop.products.map(product=><li key={product.id}><ListingCard product={product} shop={shop.name} href={'/shops/'+shop.id+'/products/'+product.id}/></li>)}</ul> : <p>{t('home.noProducts')}</p>}
+                {shop.products.length ? <ul className="market-grid">{shop.products.map((product, productIndex)=><li key={product.id}><ListingCard eager={shopIndex === 0 && productIndex === 0} product={product} shop={shop.name} href={'/shops/'+shop.id+'/products/'+product.id}/></li>)}</ul> : <p>{t('home.noProducts')}</p>}
                 <div className="mt-3"><ShopContact shop={shop}/></div>
                 {shop.product_count > shop.products.length && <Link className="mt-2 inline-flex min-h-11 items-center font-semibold underline" href={'/shops/'+shop.id+(filters.q && !shop.name.toLowerCase().includes(filters.q.toLowerCase()) ? '?q='+encodeURIComponent(filters.q) : '')}>{t('directory.browse')} · {t('home.selection',{shown:shop.products.length,total:shop.product_count})}</Link>}
             </article>)}</div>

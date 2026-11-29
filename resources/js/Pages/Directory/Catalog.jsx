@@ -36,7 +36,7 @@ export default function Catalog({ shop, product, products, q }) {
                     {product.description && <p className="whitespace-pre-line">{product.description}</p>}
                     <Link className={secondary} href={lastPath('directory-search','/')}>{t('home.shops')}</Link>
                 </div>
-                <div className={'overflow-hidden rounded-xl md:col-start-1 md:row-start-1 '+(product.image_url?'h-48 sm:h-72 lg:h-80':'h-20 md:h-40')}><ProductImage key={product.image_url} url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')}/></div>
+                <div className={'overflow-hidden rounded-xl md:col-start-1 md:row-start-1 '+(product.image_url?'h-48 sm:h-72 lg:h-80':'h-20 md:h-40')}><ProductImage eager key={product.image_url} url={product.image_url} name={product.name} fallback={t('home.imageUnavailable')}/></div>
             </article> : <>
                 <Link className="workspace-tab mb-2" href={lastPath('directory-search','/')}>{t('home.shops')}</Link>
                 <section className="market-shop grid items-start gap-4 sm:grid-cols-2"><div><h1 className="market-title">{shop.name}</h1>
@@ -46,7 +46,7 @@ export default function Catalog({ shop, product, products, q }) {
                     <label className="min-w-36 flex-1 text-sm font-semibold">{t('owner.product_name')}<input type="search" name="q" maxLength={100} defaultValue={q} className="market-input"/></label>
                     <button className={primary}>{t('directory.find')}</button>{q && <Link className={secondary} href={shopPath}>{t('directory.clear')}</Link>}
                 </form>
-                <ul className="market-grid">{products.data.map(item => <li key={item.id}><ListingCard product={item} heading="h3" href={`${shopPath}/products/${item.id}`}/></li>)}</ul>
+                <ul className="market-grid">{products.data.map((item, index) => <li key={item.id}><ListingCard eager={index === 0} product={item} heading="h3" href={`${shopPath}/products/${item.id}`}/></li>)}</ul>
                 {!products.data.length && <p className="market-shop">{t(q ? 'directory.noMatch' : 'home.noProducts')}</p>}
                 <MarketPager page={products}/>
             </>}

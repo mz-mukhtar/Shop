@@ -36,6 +36,10 @@
     .market-results:has(> :only-child) { grid-template-columns: minmax(0, 1fr); max-width: 60rem; }
     .market-results:has(.market-grid > :only-child):has(> :only-child) { max-width: 38rem; }
     .market-results .market-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+    @media (min-width: 40rem) {
+        .market-grid > li:only-child .market-product { @apply grid max-w-xl grid-cols-[minmax(5rem,9rem)_1fr] items-center; }
+        .market-grid > li:only-child .market-thumb { @apply mb-0 aspect-square; }
+    }
     .market-grid > li { @apply min-w-0; }
     .market-product { @apply grid h-full grid-cols-[5rem_1fr] gap-3 rounded-xl bg-[#f4f5ee] p-2 sm:block sm:p-3; }
     .market-thumb { @apply aspect-square overflow-hidden rounded-lg sm:mb-2 sm:aspect-[5/3]; }
