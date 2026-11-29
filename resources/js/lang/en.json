@@ -359,8 +359,8 @@
         "receipt": "Supplier receipt",
         "reference": "Supplier reference",
         "status": "Status",
-        "draft": "Draft",
-        "posted": "Posted",
+        "draft": "Draft · Stock unchanged",
+        "posted": "Posted · Stock updated",
         "draft_saved": "Draft saved. Stock is unchanged.",
         "select": "Select a record",
         "received_date": "Supplier document date",
@@ -418,7 +418,16 @@
         "invalid_supplier": "Select an active supplier from this shop.",
         "invalid_product": "Select active products from this shop with matching units.",
         "invalid_count": "Count lines must match the captured products.",
-        "supplier": "Supplier"
+        "supplier": "Supplier",
+        "cancelled": "Cancelled · Stock unchanged",
+        "cancel_draft": "Cancel draft",
+        "edit_draft": "Edit draft",
+        "cancel_confirm": "Cancel this draft? It stays in receiving history and adds no stock.",
+        "replace_archived": "Archived selection. Choose an active replacement before posting.",
+        "lookup_error": "Search failed. Try searching again.",
+        "choose_item": "Choose a different active product for each line.",
+        "date_help": "Choose a valid business date.",
+        "review": "Review costs"
     },
     "owner": {
         "open": "Open my shop",

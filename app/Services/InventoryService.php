@@ -54,17 +54,20 @@ class InventoryService
     }
 
     /** @param array<string,mixed> $input */
-    public function draft(User $actor, array $input): InventoryReceipt
+    public function draft(User $actor, array $input, ?int $receiptId = null, ?int $version = null): InventoryReceipt
     {
         $data = Validator::make($input, ReceiptRequest::receiptRules())->validate();
         $key = $data['operation_key'];
         unset($data['operation_key']);
         $payload = $this->normalize($data);
 
-        return $this->operation($actor, $key, 'receipt.draft', $payload, function (int $operationId) use ($actor, $payload): InventoryReceipt {
+        $kind = $receiptId === null ? 'receipt.draft' : 'receipt.edit';
+
+        return $this->operation($actor, $key, $kind, $receiptId === null ? $payload : [$receiptId, $version, $payload], function () use ($actor, $payload, $receiptId, $version): InventoryReceipt {
+            $receipt = $receiptId === null ? new InventoryReceipt : $this->lockedDraft($receiptId, $version);
             $this->validateReferences($payload);
-            $receipt = new InventoryReceipt;
-            $receipt->forceFill(['supplier_id' => $payload['supplier_id'], 'actor_id' => $actor->id, 'payload_json' => $payload, 'status' => 'draft', 'lock_version' => 1])->save();
+            $receipt->forceFill(['supplier_id' => $payload['supplier_id'], 'actor_id' => $receipt->actor_id ?? $actor->id,
+                'payload_json' => $payload, 'status' => 'draft', 'lock_version' => ($receipt->lock_version ?? 0) + 1])->save();
 
             return $receipt;
         });
@@ -76,14 +79,30 @@ class InventoryService
         return $this->calculate($receipt->payload_json);
     }
 
+    private function lockedDraft(int $receiptId, int $version): InventoryReceipt
+    {
+        $receipt = InventoryReceipt::query()->lockForUpdate()->findOrFail($receiptId);
+        abort_unless($receipt->status === 'draft' && $receipt->lock_version === $version, 409, 'inventory.conflict');
+
+        return $receipt;
+    }
+
+    public function cancel(User $actor, int $receiptId, int $version, string $key): InventoryReceipt
+    {
+        return $this->operation($actor, $key, 'receipt.cancel', [$receiptId, $version], function () use ($receiptId, $version): InventoryReceipt {
+            $receipt = $this->lockedDraft($receiptId, $version);
+            $receipt->forceFill(['status' => 'cancelled', 'lock_version' => $version + 1])->save();
+
+            return $receipt;
+        });
+    }
+
     public function post(User $actor, int $receiptId, int $version, string $key): InventoryReceipt
     {
         return $this->operation($actor, $key, 'receipt.post', ['receipt_id' => $receiptId, 'version' => $version], function (int $operationId) use ($actor, $receiptId, $version): InventoryReceipt {
-            $receipt = InventoryReceipt::query()->findOrFail($receiptId);
+            $receipt = $this->lockedDraft($receiptId, $version);
             $payload = $receipt->payload_json;
             $products = $this->validateReferences($payload);
-            $receipt = InventoryReceipt::query()->lockForUpdate()->findOrFail($receiptId);
-            abort_unless($receipt->status === 'draft' && $receipt->lock_version === $version, 409, 'inventory.conflict');
             $calculated = $this->calculate($payload);
             $postedAt = now('UTC');
             $batch = new InventoryBatch;

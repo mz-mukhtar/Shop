@@ -32,6 +32,10 @@ try {
         $app->make(TenantContext::class)->runForUser($actor, function () use ($app, $data, $actor): void {
             if ($data['action'] === 'disable') {
                 $app->make(ShopAdministration::class)->updateStaff($actor, Tenant::findOrFail($data['tenant']), User::findOrFail($data['target']), ['is_active' => false]);
+            } elseif ($data['action'] === 'cancel') {
+                $app->make(InventoryService::class)->cancel($actor, $data['receipt'], $data['version'], $data['key']);
+            } elseif ($data['action'] === 'edit') {
+                $app->make(InventoryService::class)->draft($actor, $data['payload'], $data['receipt'], $data['version']);
             } else {
                 if ($data['action'] === 'fail') {
                     StockMovement::creating(fn () => throw new RuntimeException('Synthetic inventory failure'));

@@ -43,6 +43,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Private pages suppress the referrer. A previous full-page visit may be the login screen.
             $product = $request->route('product');
             $destination = match ($request->route()?->getName()) {
+                'shop.receipts.store' => route('shop.receipts.create'),
+                'shop.receipts.update' => route('shop.receipts.edit', $request->route('receipt')),
+                'shop.receipts.post', 'shop.receipts.cancel' => route('shop.receipts.show', $request->route('receipt')),
                 'shop.products.store' => route('shop.products.create'),
                 'shop.products.update' => route('shop.products.edit', $product),
                 'shop.products.image.store', 'shop.products.image.delete' => route('shop.products.show', $product),

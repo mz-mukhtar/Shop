@@ -359,8 +359,8 @@
         "receipt": "Ragaa fudhannaa dhiyeessaa",
         "reference": "Wabii dhiyeessaa",
         "status": "Haala",
-        "draft": "Wixinee",
-        "posted": "Galmaaʼe",
+        "draft": "Wixinee · Kuusaan hin jijjiiramne",
+        "posted": "Galmaa’e · Kuusaan haaromfame",
         "draft_saved": "Wixineen olkaaʼame. Kuusaan hin jijjiiramne.",
         "select": "Filadhu",
         "received_date": "Guyyaa sanada dhiyeessaa",
@@ -418,7 +418,16 @@
         "invalid_supplier": "Dhiyeessaa hojii irra jiru suuqii kanaa filadhu.",
         "invalid_product": "Meeshaalee suuqii kanaa yuunitii sirrii qaban filadhu.",
         "invalid_count": "Tarreen lakkoofsaa meeshaalee filataman waliin walsimuu qaba.",
-        "supplier": "Dhiyeessaa"
+        "supplier": "Dhiyeessaa",
+        "cancelled": "Haqame · Kuusaan hin jijjiiramne",
+        "cancel_draft": "Wixinee haqi",
+        "edit_draft": "Wixinee gulaali",
+        "cancel_confirm": "Wixinee kana haquu? Seenaa keessatti hafa. Kuusaa hin dabalu.",
+        "replace_archived": "Galmee kuufame kana galmee hojii irra jiruun bakka buusaa.",
+        "lookup_error": "Barbaaduun hin milkoofne. Irra deebi’aa.",
+        "choose_item": "Sarara hundaaf oomisha adda ta’e filadhaa.",
+        "date_help": "Guyyaa hojii sirrii filadhaa.",
+        "review": "Baasii ilaali"
     },
     "owner": {
         "open": "Suuqii koo bani",

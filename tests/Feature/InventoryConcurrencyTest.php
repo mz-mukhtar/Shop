@@ -106,6 +106,21 @@ class InventoryConcurrencyTest extends TestCase
         $this->assertSame($postings, DB::table('tenant_operations')->where('kind', 'receipt.post')->count());
     }
 
+    public function test_edit_cancel_and_post_compete_for_one_version(): void
+    {
+        [, , $payload, $post] = $this->fixture();
+        $payload['operation_key'] = (string) Str::uuid();
+        $payload['lines'][0]['quantity'] = '2.125';
+        $results = $this->race([$post, array_replace($post, ['action' => 'cancel', 'key' => (string) Str::uuid()]),
+            array_replace($post, ['action' => 'edit', 'payload' => $payload])]);
+        $this->assertCount(1, array_filter($results, fn ($result) => $result['ok']));
+        $this->assertCount(2, array_filter($results, fn ($result) => ($result['status'] ?? null) === 409));
+        $receipt = DB::table('inventory_receipts')->sole();
+        $this->assertSame($results[0]['ok'] ? 'posted' : ($results[1]['ok'] ? 'cancelled' : 'draft'), $receipt->status);
+        $this->assertSame(2, (int) $receipt->lock_version);
+        $this->assertConserved($results[0]['ok'] ? 1 : 0);
+    }
+
     public function test_duplicate_receipt_and_operation_key_commit_once(): void
     {
         [, , , $input] = $this->fixture();
