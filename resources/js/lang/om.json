@@ -39,7 +39,8 @@
         "no_till": "Abbaa suuqii saanduqa maallaqaa dabaree keessaniif akka qopheessu gaafadhaa.",
         "scan": "Ibsa oomishaa arguuf iskaanii godhaa",
         "sms_only": "Ergaa duwwaa bani",
-        "text": "Suuqichaaf ergaa barreessi"
+        "text": "Suuqichaaf ergaa barreessi",
+        "platform_role": "Bulchaa marsariitii"
     },
     "app": {
         "title": "EthioNext Shop",

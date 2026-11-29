@@ -75,6 +75,10 @@ try{
  await login('platform-browser@example.test','Platform-Browser-123');
  assert.equal(await evaluate('location.pathname'), '/platform');
  await screen('Platform overview');
+ await evaluate(`[...document.querySelectorAll('a[href$="/account"]')].find(a=>a.getClientRects().length).click()`);
+ await waitFor('location.pathname==="/account" && document.querySelector("main").innerText.includes("Site administrator")');
+ await evaluate(`[...document.querySelectorAll('header a[href$="/platform"]')].find(a=>a.getClientRects().length).click()`);
+ await waitFor('location.pathname==="/platform" && document.querySelector("main h1")');
  await evaluate(`document.querySelector('main a[href$="/create"]').click()`);
  await waitFor('document.querySelector("[name=address]")');await screen('Create shop');
  await fill('[name=name]','Browser provisioned shop');await fill('[name=address]','Bole, Addis Ababa');await submit();

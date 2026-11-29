@@ -39,7 +39,8 @@
         "no_till": "Ask the owner to make a till available for your shift.",
         "scan": "Scan for product details",
         "sms_only": "Text without a draft",
-        "text": "Text shop"
+        "text": "Text shop",
+        "platform_role": "Site administrator"
     },
     "app": {
         "title": "EthioNext Shop",
