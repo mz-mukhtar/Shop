@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Support\Exact;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use OverflowException;
 
 class ReceiptCalculator
 {
@@ -18,10 +20,18 @@ class ReceiptCalculator
         $weights = [];
         $purchaseTotal = 0;
         foreach ($lines as $index => $line) {
-            $quantity = Exact::quantity($line['quantity'], $line['unit']);
-            $cost = Exact::parse($line['unit_purchase_cost'], 4, Exact::COST_MAX);
+            try {
+                $quantity = Exact::quantity($line['quantity'], $line['unit']);
+            } catch (InvalidArgumentException|OverflowException $error) {
+                throw ValidationException::withMessages(["lines.$index.quantity" => $error->getMessage()]);
+            }
+            try {
+                $cost = Exact::parse($line['unit_purchase_cost'], 4, Exact::COST_MAX);
+            } catch (InvalidArgumentException|OverflowException $error) {
+                throw ValidationException::withMessages(["lines.$index.unit_purchase_cost" => $error->getMessage()]);
+            }
             if ($cost === 0 && ! ($line['zero_cost_acknowledged'] ?? false)) {
-                throw new InvalidArgumentException('inventory.zero_acknowledgement');
+                throw ValidationException::withMessages(["lines.$index.zero_cost_acknowledged" => 'inventory.zero_acknowledgement']);
             }
             $purchase = Exact::rounded($cost, $quantity, 1000, Exact::COST_MAX);
             $purchaseTotal = Exact::add($purchaseTotal, $purchase, Exact::COST_MAX);

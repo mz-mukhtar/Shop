@@ -62,6 +62,10 @@ Route::prefix('shop')->name('shop.')->middleware(['auth', 'verified', 'tenant'])
     Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
     Route::get('/receipts/create', [ReceiptController::class, 'create'])->name('receipts.create');
     Route::post('/receipts', [ReceiptController::class, 'store'])->name('receipts.store')->middleware('throttle:administration.write');
+    Route::get('/receipts/lookup/{kind}', [ReceiptController::class, 'lookup'])->whereIn('kind', ['products', 'suppliers'])->name('receipts.lookup');
+    Route::get('/receipts/{receipt}/edit', [ReceiptController::class, 'edit'])->name('receipts.edit');
+    Route::patch('/receipts/{receipt}', [ReceiptController::class, 'update'])->name('receipts.update')->middleware('throttle:administration.write');
+    Route::post('/receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->name('receipts.cancel')->middleware('throttle:administration.write');
     Route::get('/receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show');
     Route::post('/receipts/{receipt}/post', [ReceiptController::class, 'post'])->name('receipts.post')->middleware('throttle:administration.write');
     Route::get('/stock-counts', [StockCountController::class, 'index'])->name('counts.index');

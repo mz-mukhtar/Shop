@@ -6,6 +6,7 @@ use App\Services\CatalogService;
 use App\Services\InventoryService;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 $database = (string) getenv('DB_DATABASE');
@@ -24,9 +25,15 @@ $info = $app->make(TenantContext::class)->runForUser($owner, function () use ($o
     $supplier = Supplier::factory()->create(['name' => 'Inventory browser supplier']);
     $products = [];
     foreach (['pcs' => 'Bolts', 'kg' => 'Flour'] as $unit => $name) {
-        $products[] = $app->make(CatalogService::class)->product($owner, ['name' => 'Inventory '.$name, 'sku' => 'INV-'.strtoupper($unit), 'unit' => $unit, 'selling_price' => '20.00'])->id;
+        $products[] = $app->make(CatalogService::class)->product($owner, ['name' => ($unit === 'kg' ? 'Z ' : '').'Inventory '.$name, 'barcode' => 'CODE-'.strtoupper($unit), 'sku' => 'INV-'.strtoupper($unit), 'unit' => $unit, 'selling_price' => '20.00'])->id;
     }
 
+    for ($i = 0; $i < 501; $i++) {
+        $rows[] = ['tenant_id' => $owner->tenant_id, 'name' => 'Shelf item '.$i, 'sku' => 'SHELF-'.$i, 'unit' => 'pcs', 'selling_price' => '1.00', 'is_published_publicly' => false];
+    }
+    foreach (array_chunk($rows, 80) as $chunk) {
+        DB::table('products')->insert($chunk);
+    }
     $receipt = $app->make(InventoryService::class)->draft($owner, [
         'operation_key' => (string) Str::uuid(), 'supplier_id' => $supplier->id, 'received_date' => '2026-11-15',
         'transport_total' => '0', 'labor_total' => '0',

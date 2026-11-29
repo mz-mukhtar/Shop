@@ -20,7 +20,7 @@ class InventoryReceipt extends Model
     protected static function booted(): void
     {
         static::updating(function (self $receipt): void {
-            abort_if($receipt->getRawOriginal('status') === 'posted', 409, 'inventory.immutable');
+            abort_if($receipt->getRawOriginal('status') !== 'draft', 409, 'inventory.immutable');
         });
         static::deleting(fn () => abort(409, 'inventory.immutable'));
     }

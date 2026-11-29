@@ -14,6 +14,7 @@ use App\Services\PublicDirectoryQuery;
 use App\Support\TenantContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -71,6 +72,40 @@ class InventoryReceivingTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 2);
         $this->get('/shop/inventory')->assertInertia(fn (Assert $page) => $page->component('Shop/Inventory/Index')->has('products.data', 2));
         $this->get('/shop/inventory/'.$data['lines'][1]['product_id'])->assertInertia(fn (Assert $page) => $page->where('balance.available', '0.000')->where('balance.quarantined', '0.125'));
+    }
+
+    public function test_draft_edit_cancel_replay_and_archived_replacement(): void
+    {
+        [$owner,$data] = $this->fixture();
+        $receipt = $this->draft($owner, $data);
+        $path = '/shop/receipts/'.$receipt->id;
+        DB::table('suppliers')->where('id', $data['supplier_id'])->update(['archived_at' => now()]);
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('invalidSelection', true)->where('postUrl', null));
+        $this->get($path.'/edit')->assertInertia(fn (Assert $page) => $page->where('draft.received_date', $data['received_date']));
+        $data['supplier_id'] = $this->withinTenant($owner->tenant, fn () => Supplier::factory()->create()->id);
+        $data['operation_key'] = (string) Str::uuid();
+        $data['lock_version'] = 1;
+        $this->patch($path, $data)->assertRedirect($path);
+        $this->patch($path, $data)->assertRedirect($path);
+        $this->patchJson($path, array_replace($data, ['labor_total' => '5']))->assertConflict();
+        $cancel = ['operation_key' => (string) Str::uuid(), 'lock_version' => 2, 'confirmed' => true];
+        $this->post($path.'/cancel', $cancel)->assertRedirect($path);
+        $this->post($path.'/cancel', $cancel)->assertRedirect($path);
+        $this->assertDatabaseHas('inventory_receipts', ['id' => $receipt->id, 'status' => 'cancelled', 'actor_id' => $owner->id, 'lock_version' => 3]);
+        $this->assertDatabaseHas('tenant_operations', ['kind' => 'receipt.cancel', 'actor_id' => $owner->id, 'result_id' => $receipt->id]);
+        foreach (['inventory_batches', 'inventory_batch_items', 'stock_movements'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_business_date_switches_at_midnight_in_addis(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-15 20:00:00', 'UTC'));
+        $this->fixture();
+        foreach (['20:59:59' => '2026-11-15', '21:00:00' => '2026-11-16'] as $time => $expected) {
+            $this->travelTo(Carbon::parse('2026-11-15 '.$time, 'UTC'));
+            $this->get('/shop/receipts/create')->assertInertia(fn (Assert $page) => $page->where('today', $expected)->has('products', 0));
+        }
     }
 
     public function test_changed_payload_or_actor_cannot_reuse_an_operation_key(): void

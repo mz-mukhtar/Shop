@@ -9,7 +9,7 @@ export function InventoryLinks({ links = {} }) {
 export function InventoryErrors({ errors }) {
     const { t } = useTranslation();
     const fields = Object.entries(errors).filter(([key]) => key !== 'operation');
-    return fields.length > 0 && <div role="alert" className="my-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{fields.map(([key, value]) => <p key={key}>{t(typeof value === 'string' && value.startsWith('inventory.') ? value : 'catalogui.invalid')}</p>)}</div>;
+    return fields.length > 0 && <div role="alert" className="my-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{fields.map(([key, value]) => <p key={key}>{key.startsWith('lines.') && <strong>{t('inventory.line')} {Number(key.split('.')[1]) + 1} · </strong>}{t(typeof value === 'string' && value.startsWith('inventory.') ? value : 'catalogui.invalid')}</p>)}</div>;
 }
 export function InventoryTable({ headings, children }) {
     const { t } = useTranslation();

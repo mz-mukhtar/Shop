@@ -63,6 +63,7 @@ async function screen(name) {
             await writeFile(`${root}/screenshots/${name.toLowerCase().replaceAll(' ', '-')}-${width}.png`, Buffer.from(screenshot.data, 'base64'));
         }
     }
+    await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
     for (const locale of ['am', 'om', 'en']) {
         await evaluate(`(()=>{const select=document.querySelector('header select');select.value='${locale}';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
         await waitFor(`document.documentElement.lang==='${locale}'`);
@@ -78,11 +79,15 @@ async function login(email, password) {
     await navigate('/login', '[name=password]'); await fill('[name=email]', email); await fill('[name=password]', password); await submit('form'); await waitFor('location.pathname==="/account"');
 }
 const inventory = JSON.parse(await readFile(`${root}/inventory-info.json`, 'utf8'));
-const select = (selector, value) => evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});input.value=${JSON.stringify(String(value))};input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+const select = async (selector, value) => {
+    await waitFor(`document.querySelector(${JSON.stringify(selector)})?.querySelector('option[value="${value}"]')`);
+    return evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});input.value=${JSON.stringify(String(value))};input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+};
 try {
     await send('Page.enable'); await send('Runtime.enable'); await send('Network.clearBrowserCookies');
     await login('catalog-owner@example.test', 'Catalog-Owner-123');
-    await navigate('/shop/receipts/create', '[name=supplier_id]'); await screen('Receiving form');
+    await navigate('/shop/inventory', 'main nav a[href$="/receipts/create"]');
+    await click('main nav a[href$="/receipts/create"]'); await waitFor('document.querySelector("[name=supplier_id]")'); await screen('Receiving form');
     await select('[name=supplier_id]', inventory.supplier);
     await select('[name="lines.0.product_id"]', inventory.products[0]);
     await fill('[name="lines.0.quantity"]', '1.5'); await fill('[name="lines.0.unit_purchase_cost"]', '10.0000');
@@ -91,6 +96,7 @@ try {
     await fill('[name="lines.0.quantity"]', '2');
     await evaluate(`Array.from(document.querySelectorAll('main button')).find(button=>button.innerText==='Add product').click()`);
     await waitFor('document.querySelector("[name=\\\"lines.1.product_id\\\"]")');
+    await fill('[name="lines.1.product_id_query"]', 'CODE-KG');
     await select('[name="lines.1.product_id"]', inventory.products[1]);
     await fill('[name="lines.1.quantity"]', '0.125'); await fill('[name="lines.1.unit_purchase_cost"]', '80.0000');
     await select('[name="lines.1.stock_status"]', 'quarantined');
@@ -98,12 +104,23 @@ try {
     await fill('[name=reference_no]', 'BROWSER-RECEIPT');
     await submit('main form'); await waitFor('location.pathname.startsWith("/shop/receipts/") && Number.isInteger(Number(location.pathname.split("/").at(-1)))');
     const receiptPath = await evaluate('location.pathname');
+    await click('main a[href$="/edit"]'); await waitFor('document.querySelector("[name=received_date]")');
+    await fill('[name="lines.0.quantity"]','3');
+    await submit('main form'); await waitFor('location.pathname === ' + JSON.stringify(receiptPath));
     await screen('Receipt preview');
-    assert.equal(await evaluate('document.querySelector("main").innerText.includes("30.0300")'), true);
+    assert.equal(await evaluate('document.querySelector("main").innerText.includes("40.0300")'), true);
     await evaluate(`Array.from(document.querySelectorAll('main button')).find(button=>button.innerText==='Post receipt').click()`);
     await waitFor('document.querySelector("dialog[open]")');
     await submit('dialog[open] form'); await waitFor('!document.querySelector("dialog[open]") && !Array.from(document.querySelectorAll("main button")).some(b=>b.innerText==="Post receipt")');
     await screen('Posted receipt');
+    await navigate('/shop/receipts/create','[name=supplier_id]');
+    await select('[name=supplier_id]',inventory.supplier);
+    await select('[name="lines.0.product_id"]',inventory.products[0]);
+    await fill('[name="lines.0.quantity"]','5'); await fill('[name="lines.0.unit_purchase_cost"]','1');
+    await submit("main form"); await waitFor("document.querySelector('main a[href$=edit]')");
+    await evaluate(`[...document.querySelectorAll('main button')].find(b=>b.innerText==='Cancel draft').click()`);
+    await submit('dialog[open] form'); await waitFor('document.body.innerText.includes("Cancelled · Stock unchanged")');
+
     await navigate('/shop/inventory', 'table'); await screen('Stock overview');
     await navigate(`/shop/inventory/${inventory.products[1]}`, 'table'); await screen('Batch breakdown');
     assert.equal(await evaluate('document.querySelector("main").innerText.includes("0.125")'), true);
@@ -111,7 +128,7 @@ try {
     await navigate('/shop/stock-counts', '[name=products]');
     await click(`[name=products][value="${inventory.products[0]}"]`); await submit('main form');
     await waitFor('location.pathname.startsWith("/shop/stock-counts/") && Number.isInteger(Number(location.pathname.split("/").at(-1)))'); await screen('Count draft');
-    await fill('main input[name^="actual."]', '3'); await submit('main form');
+    await fill('main input[name^="actual."]', '4'); await submit('main form');
     await waitFor('Array.from(document.querySelectorAll("main button")).some(b=>b.innerText.startsWith("Record review"))');
     await screen('Count submitted');
     const ownerCount = await evaluate('location.pathname');
@@ -123,7 +140,7 @@ try {
     await screen('Stale count review');
     await waitFor('document.querySelector("main").innerText.includes("Reviewed — not posted")'); await screen('Count reviewed');
     await navigate(`/shop/inventory/${inventory.products[0]}`, 'table');
-    assert.equal(await evaluate('document.querySelector("tbody tr td:nth-child(3)").innerText'), '2');
+    assert.equal(await evaluate('document.querySelector("tbody tr td:nth-child(3)").innerText'), '3');
     await click('header nav button'); await waitFor('location.pathname==="/"');
     await login('inventory-storekeeper@example.test', 'Inventory-Storekeeper-123');
     assert.equal(await api('/shop/staff'), 403);

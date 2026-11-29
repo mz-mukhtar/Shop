@@ -31,8 +31,17 @@ class ReceiptRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'supplier_id.*' => 'inventory.invalid_supplier', 'lines.*.product_id.*' => 'inventory.choose_item',
+            'lines.*.quantity.*' => 'inventory.invalid_number', 'lines.*.unit_purchase_cost.*' => 'inventory.invalid_number',
+            'received_date.*' => 'inventory.date_help', 'lines.*.unit.*' => 'inventory.invalid_unit',
+        ];
+    }
+
     public function rules(): array
     {
-        return self::receiptRules();
+        return self::receiptRules() + ['lock_version' => [$this->routeIs('shop.receipts.update') ? 'required' : 'prohibited', 'integer', 'min:1']];
     }
 }
