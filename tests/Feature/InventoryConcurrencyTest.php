@@ -190,16 +190,19 @@ class InventoryConcurrencyTest extends TestCase
             $cart = ['session' => $session, 'lines' => [['unit' => 'pcs', 'quantity' => '3', 'product_id' => $product->id]]];
             $sale = $checkout->post($owner, $cart + ['operation_key' => $key(), 'token' => $checkout->quote($owner, $cart)['token'], 'tender' => '350'])['id'];
             $returns = app(CustomerReturns::class);
-            $returns->manage($owner, $key(), ['mode' => 'one', 'staff' => []]);
-            $request = function () use ($returns, $owner, $sale, $session, $key): array {
-                $id = $returns->act($owner, 'request', $sale, ['operation_key' => $key(), 'session' => $session, 'reason' => 'Return', 'evidence' => 'Inspected', 'items' => [['line' => DB::table('sale_lines')->value('id'), 'quantity' => '3', 'disposition' => 'resellable']]])['id'];
-                $returns->act($owner, 'approve', $id, ['version' => 1, 'operation_key' => $key()]);
+            $staff = $case === 'revoke' ? User::factory()->create(['role' => 'storekeeper', 'tenant_id' => $owner->tenant_id]) : null;
+            $returns->manage($owner, $key(), ['mode' => 'one', 'staff' => $staff ? [$staff->id] : []]);
+            $requester = $staff ?? $owner;
+            $request = function () use ($returns, $requester, $sale, $session, $key): array {
+                $id = $returns->act($requester, 'request', $sale, ['operation_key' => $key(), 'session' => $session, 'reason' => 'Return', 'evidence' => 'Inspected', 'items' => [['line' => DB::table('sale_lines')->value('id'), 'quantity' => '3', 'disposition' => 'resellable']]])['id'];
+                $returns->act($requester, 'approve', $id, ['version' => 1, 'operation_key' => $key()]);
 
-                return ['action' => 'refund', 'actor' => $owner->id, 'target' => $id, 'payload' => ['version' => 1, 'operation_key' => $key()]];
+                return ['action' => 'refund', 'actor' => $requester->id, 'target' => $id, 'payload' => ['version' => 1, 'operation_key' => $key()]];
             };
             $a = $request();
             $b = match ($case) {
                 'capacity' => $request(),
+                'revoke' => ['action' => 'revoke', 'actor' => $owner->id, 'key' => $key()],
                 'close' => ['action' => 'close', 'actor' => $owner->id, 'payload' => ['operation_key' => $key(), 'session' => $session, 'amount' => '400']],
                 'withdraw' => ['action' => 'withdraw', 'actor' => $owner->id, 'payload' => ['operation_key' => $key(), 'session' => $session, 'amount' => '400', 'reason' => 'Bank']],
             };
@@ -210,7 +213,14 @@ class InventoryConcurrencyTest extends TestCase
             $this->assertSame(2000 + 3000 * $count, (int) DB::table('inventory_batch_items')->sum('qty_remaining_milli'));
             $this->assertSame(1000000 + 1300000 * $count, (int) DB::table('inventory_batch_items')->sum('purchase_remaining_cost4'));
             $this->assertSame(40000 - 30000 * $count - ($case === 'withdraw' && $results[1]['ok'] ? 40000 : 0), app(RetailLedger::class)->expected($session));
-            if ($case === 'close') {
+            if ($case === 'revoke') {
+                $this->assertTrue($results[1]['ok']);
+                $this->assertSame([], $returns->settings()['staff']);
+                $this->assertSame((int) $results[0]['ok'], $count);
+                if (! $results[0]['ok']) {
+                    $this->assertSame(403, $results[0]['status']);
+                }
+            } elseif ($case === 'close') {
                 $this->assertTrue($results[1]['ok']);
             } else {
                 $this->assertCount(1, array_filter($results, fn ($r) => $r['ok']));
@@ -220,7 +230,7 @@ class InventoryConcurrencyTest extends TestCase
 
     public static function refundRaces(): array
     {
-        return [['capacity'], ['close'], ['withdraw']];
+        return [['capacity'], ['close'], ['withdraw'], ['revoke']];
     }
 
     public static function retailRaces(): array

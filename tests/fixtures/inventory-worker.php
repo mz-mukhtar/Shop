@@ -37,6 +37,8 @@ try {
                 $app->make(CashCheckout::class)->post($actor, $data['payload']);
             } elseif ($data['action'] === 'refund') {
                 $app->make(CustomerReturns::class)->act($actor, 'post', $data['target'], $data['payload']);
+            } elseif ($data['action'] === 'revoke') {
+                $app->make(CustomerReturns::class)->manage($actor, $data['key'], ['mode' => 'one', 'staff' => []]);
             } elseif ($data['action'] === 'withdraw') {
                 $app->make(RetailLedger::class)->drawer($actor, 'cash.out', $data['payload']);
             } elseif ($data['action'] === 'close') {
