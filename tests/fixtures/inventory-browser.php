@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Supplier;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\CatalogService;
 use App\Services\InventoryService;
@@ -44,3 +45,16 @@ $info = $app->make(TenantContext::class)->runForUser($owner, function () use ($o
 });
 file_put_contents(dirname($database).'/inventory-info.json', json_encode($info, JSON_THROW_ON_ERROR));
 echo "Inventory browser fixture ready.\n";
+
+$retailShop = Tenant::factory()->create(['slug' => 'cash-retail-fixture', 'plan_id' => $owner->tenant->plan_id]);
+$retailer = User::factory()->owner()->create(['tenant_id' => $retailShop->id, 'username' => 'cash-retail-owner', 'email' => 'cash-owner@example.test', 'password' => 'Retail-Owner-123']);
+$retailer->tenant->update(['is_public_in_directory' => false, 'tax_mode' => 'none']);
+$app->make(TenantContext::class)->runForUser($retailer, function () use ($retailer, $app): void {
+    $item = $app->make(CatalogService::class)->product($retailer, ['name' => 'Counter coffee', 'sku' => 'POS-C', 'barcode' => 'POS-12345', 'unit' => 'pcs', 'selling_price' => '100.00']);
+    $supplier = Supplier::factory()->create();
+    foreach ([['2', '40'], ['3', '50']] as [$quantity,$cost]) {
+        $inventory = $app->make(InventoryService::class);
+        $draft = $inventory->draft($retailer, ['operation_key' => (string) Str::uuid(), 'supplier_id' => $supplier->id, 'received_date' => '2026-11-29', 'transport_total' => '0', 'labor_total' => '0', 'lines' => [['product_id' => $item->id, 'unit' => 'pcs', 'quantity' => $quantity, 'unit_purchase_cost' => $cost, 'stock_status' => 'saleable']]]);
+        $inventory->post($retailer, $draft->id, 1, (string) Str::uuid());
+    }
+});

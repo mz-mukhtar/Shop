@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\RetailLedger;
 use App\Support\Capabilities;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -77,6 +78,12 @@ class HandleInertiaRequests extends Middleware
                                     $navigation[] = ['label' => 'catalogui.categories', 'url' => route('shop.categories.index')];
                                 }
                             }
+                        }
+
+                        $ledger = app(RetailLedger::class);
+                        $own = $ledger->scope($user);
+                        if ($access->allows($user, 'sales.view', $own) || $access->allows($user, 'cash.session.open_close', $own, true)) {
+                            $navigation[] = ['label' => 'retail.sales', 'url' => route('shop.sales.index')];
                         }
 
                         return $navigation;

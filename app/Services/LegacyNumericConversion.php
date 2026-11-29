@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\Exact;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use OverflowException;
 
@@ -37,7 +38,7 @@ class LegacyNumericConversion
     {
         $counts = ['converted' => 0, 'blocked' => 0];
         foreach (self::columns() as $table => $columns) {
-            DB::table($table)->orderBy('id')->select('id')->chunkById(100, function ($rows) use ($table, $columns, &$counts): void {
+            DB::table($table)->when(in_array($table, ['sales', 'sale_lines', 'sale_batch_allocations', 'expenses'], true) && Schema::hasColumn($table, 'policy_version'), fn ($query) => $query->whereNull('policy_version'))->orderBy('id')->select('id')->chunkById(100, function ($rows) use ($table, $columns, &$counts): void {
                 foreach ($rows as $row) {
                     DB::transaction(function () use ($table, $columns, $row, &$counts): void {
                         $query = DB::table($table)->where('id', $row->id)->lockForUpdate()->select('*');

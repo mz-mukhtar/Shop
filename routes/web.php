@@ -14,6 +14,7 @@ use App\Http\Controllers\Shop\DirectoryResourceController;
 use App\Http\Controllers\Shop\InventoryController;
 use App\Http\Controllers\Shop\PortalController;
 use App\Http\Controllers\Shop\ReceiptController;
+use App\Http\Controllers\Shop\SalesController;
 use App\Http\Controllers\Shop\StaffController;
 use App\Http\Controllers\Shop\StockCountController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,14 @@ Route::prefix('platform/shops')->name('platform.shops.')->middleware(['auth', 'v
 });
 Route::prefix('shop')->name('shop.')->middleware(['auth', 'verified', 'tenant'])->group(function (): void {
     Route::get('/', [PortalController::class, 'index'])->name('home');
+    Route::prefix('sales')->name('sales.')->controller(SalesController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/lookup', 'lookup')->name('lookup');
+        Route::post('/quote', 'quote')->name('quote');
+        Route::post('/checkout', 'post')->name('post');
+        Route::post('/drawer/{action}', 'drawer')->whereIn('action', ['till.create', 'cash.open', 'cash.close', 'cash.review', 'cash.in', 'cash.out'])->name('drawer');
+        Route::get('/{id}', 'receipt')->whereNumber('id')->name('receipt');
+    });
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::get('/inventory/{product}', [InventoryController::class, 'show'])->name('inventory.show');
     Route::get('/stock-movements', [InventoryController::class, 'movements'])->name('movements.index');

@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\CashCheckout;
 use App\Services\InventoryService;
+use App\Services\RetailLedger;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -119,6 +122,61 @@ class InventoryConcurrencyTest extends TestCase
         $this->assertSame($results[0]['ok'] ? 'posted' : ($results[1]['ok'] ? 'cancelled' : 'draft'), $receipt->status);
         $this->assertSame(2, (int) $receipt->lock_version);
         $this->assertConserved($results[0]['ok'] ? 1 : 0);
+    }
+
+    #[DataProvider('retailRaces')]
+    public function test_checkout_serializes_against_competing_writes(string $case): void
+    {
+        [$owner,$receiver,$data,$post] = $this->fixture();
+        $cashier = User::factory()->create(['tenant_id' => $owner->tenant_id, 'role' => 'cashier']);
+        $key = fn () => (string) Str::uuid();
+        $this->withinTenant($owner->tenant, function () use ($owner, $receiver, $data, $post, $cashier, $case, $key): void {
+            $inventory = app(InventoryService::class);
+            $inventory->post($receiver, $post['receipt'], 1, $post['key']);
+            $second = $inventory->draft($receiver, array_replace($data, ['operation_key' => $key()]));
+            $inventory->post($receiver, $second->id, 1, $key());
+            $product = $data['lines'][0]['product_id'];
+            DB::table('products')->where('id', $product)->update(['selling_price_minor' => 20000]);
+            $ledger = app(RetailLedger::class);
+            $till = $ledger->drawer($owner, 'till.create', ['name' => 'Counter', 'operation_key' => $key()])['id'];
+            $session = $ledger->drawer($cashier, 'cash.open', ['till' => $till, 'amount' => '100', 'operation_key' => $key()])['id'];
+            $cart = ['session' => $session, 'lines' => [['product_id' => $product, 'unit' => 'kg', 'quantity' => '0.250']]];
+            $token = app(CashCheckout::class)->quote($cashier, $cart)['token'];
+            $sale = ['action' => 'sale', 'actor' => $cashier->id, 'payload' => $cart + ['tender' => '100', 'token' => $token, 'operation_key' => $key()]];
+            $other = $sale;
+            if ($case === 'last') {
+                $other['payload']['operation_key'] = $key();
+            }
+            if ($case === 'changed') {
+                $other['payload']['tender'] = '110';
+            }
+            if ($case === 'close') {
+                $other = ['action' => 'close', 'actor' => $cashier->id, 'payload' => ['session' => $session, 'amount' => '100', 'operation_key' => $key()]];
+            }
+            if ($case === 'disable') {
+                $other = ['action' => 'disable', 'actor' => $owner->id, 'tenant' => $owner->tenant_id, 'target' => $cashier->id];
+            }
+            $results = $this->race([$sale, $other]);
+            $sold = (int) DB::table('sales')->count();
+            if (in_array($case, ['last', 'changed', 'retry'], true)) {
+                $this->assertSame(1, $sold);
+                $this->assertCount($case === 'retry' ? 2 : 1, array_filter($results, fn ($r) => $r['ok']));
+            } else {
+                $this->assertTrue($results[1]['ok']);
+                $this->assertSame((int) $results[0]['ok'], $sold);
+            }
+            $this->assertDatabaseCount('cash_payments', $sold);
+            $this->assertDatabaseCount('sale_batch_allocations', 2 * $sold);
+            $this->assertDatabaseCount('stock_movements', 2 + 2 * $sold);
+            $this->assertSame(250 * (1 - $sold), (int) DB::table('inventory_batch_items')->sum('qty_remaining_milli'));
+            $this->assertSame(200000 * (1 - $sold), (int) DB::table('inventory_batch_items')->sum('purchase_remaining_cost4'));
+            $this->assertSame(10000 + 5000 * $sold, $ledger->expected($session));
+        });
+    }
+
+    public static function retailRaces(): array
+    {
+        return array_map(fn ($case) => [$case], ['last', 'retry', 'changed', 'close', 'disable']);
     }
 
     public function test_duplicate_receipt_and_operation_key_commit_once(): void

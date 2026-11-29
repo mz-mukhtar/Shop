@@ -72,7 +72,7 @@ class Capabilities
             && $user->tenant_id === null && $user->is_platform_admin;
     }
 
-    public function allows(User $actor, string $capability, ?Model $resource = null): bool
+    public function allows(User $actor, string $capability, ?Model $resource = null, bool $reconcileCash = false): bool
     {
         $user = User::query()->when(DB::transactionLevel() > 0, fn (Builder $query) => $query->lockForUpdate())->find($actor->id);
         if (! $user || ! $user->is_active || ! $user->hasVerifiedEmail() || ! isset(self::ROLES[$capability])) {
@@ -114,8 +114,12 @@ class Capabilities
             }
         }
         if ($this->plans->expired($tenant)) {
+            if ($reconcileCash && in_array($capability, ['cash.session.open_close', 'cash.entries.view', 'cash.review'], true)) {
+                return true;
+            }
+
             return in_array($user->role, ['owner', 'accountant'], true)
-                && (in_array($capability, ['shop.view', 'staff.view', 'catalog.view', 'suppliers.view', 'inventory.view', 'sales.view', 'customers.view', 'expenses.view', 'cash.entries.view', 'plans.view_assignment'], true)
+                && (in_array($capability, ['costs.view', 'customers.export', 'shop.view', 'staff.view', 'catalog.view', 'suppliers.view', 'inventory.view', 'sales.view', 'customers.view', 'expenses.view', 'cash.entries.view', 'plans.view_assignment'], true)
                 || str_starts_with($capability, 'reports.'));
         }
         $feature = match (true) {

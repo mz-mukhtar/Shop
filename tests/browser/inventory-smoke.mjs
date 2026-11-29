@@ -58,7 +58,7 @@ async function screen(name) {
     for (const width of [360, 768, 1440]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(80);
         assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), true, `${name}: overflow at ${width}`);
-        if (['Receipt preview', 'Posted receipt', 'Stock overview'].includes(name) && [360, 1440].includes(width)) {
+        if (['Receipt preview', 'Posted receipt', 'Stock overview', 'Cash checkout','Sales receipt'].includes(name) && [360, 1440].includes(width)) {
             const screenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
             await writeFile(`${root}/screenshots/${name.toLowerCase().replaceAll(' ', '-')}-${width}.png`, Buffer.from(screenshot.data, 'base64'));
         }
@@ -194,6 +194,28 @@ try {
     assert.equal(await api('/shop/receipts/create'), 403);
     assert.equal(await api('/shop/stock-counts'), 403);
     assert.equal(await evaluate('/Purchase value|Transport \(ETB\)|Labor \(ETB\)/.test(document.querySelector("main").innerText)'), false);
+    await send('Network.clearBrowserCookies');
+    await login('cash-owner@example.test','Retail-Owner-123');
+    await navigate('/shop/sales','main input[name=name]');
+    await fill('main input[name=name]','Coffee counter'); await submit('form:has([name=name])');
+    await waitFor('document.querySelector("select[name=till]")');
+    await fill('form:has([name=till]) [name=amount]','100'); await submit('form:has([name=till])');
+    await waitFor('document.querySelector("[name=product_id_query]")');
+    await fill('[name=product_id_query]','POS-12345');
+    await waitFor('document.querySelector("[name=product_id] option:nth-child(2)")?.textContent.includes("Counter coffee")');
+    await select('[name=product_id]',await evaluate('document.querySelector("[name=product_id] option:nth-child(2)").value'));
+    await fill('article input[inputmode=decimal]','3');
+    const button = text => evaluate(`[...document.querySelectorAll('main button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);
+    await button('Review total'); await waitFor('document.querySelector("[name=tender]")');
+    await screen('Cash checkout'); await fill('[name=tender]','350'); await button('Complete cash sale');
+    await waitFor('document.querySelector("#cash-receipt")');
+    assert.ok(await evaluate('document.body.innerText.includes("50.00 ETB") && document.body.innerText.includes("300.00 ETB")'));
+    await screen('Sales receipt');
+    await navigate('/shop/sales','main details');
+    await evaluate("[...document.querySelectorAll('main details')].find(d=>d.querySelector('summary').innerText.includes('400.00')).open=true");
+    await evaluate("var closeForm=[...document.querySelectorAll('main form')].find(f=>f.querySelector('button').textContent==='Close till');closeForm.id='closing-form'");
+    await fill('#closing-form [name=amount]','400'); await submit('#closing-form');
+    await waitFor('document.body.innerText.includes("Till closed") && !document.querySelector("[name=product_id_query]")');
     assert.deepEqual(exceptions, []);
     console.log(JSON.stringify({ screens, widths: [360,768,1440], languages: ['en','am','om'], receipt: 'draft, exact preview, confirmed post', count: 'snapshot, submit, review without stock change', storekeeper: 'stale receipt and count redirects, real throttle and retry guidance, keyboard error focus', cashier: 'cost and receiving restrictions verified', javascriptExceptions: exceptions }, null, 2));
 } catch (error) {
