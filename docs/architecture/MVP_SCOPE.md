@@ -1,6 +1,6 @@
 # MVP scope and implementation boundaries
 
-Status: intended MVP scope, with implemented boundaries described in the [architecture overview](ARCHITECTURE_OVERVIEW.md) and unresolved policies flagged in the [ADR approval register](ARCHITECTURE_DECISIONS.md). This scope is not a completion claim.
+Status: MVP contract and historical phase plan. The [architecture overview](ARCHITECTURE_OVERVIEW.md) describes current implementation; the [ADR register](ARCHITECTURE_DECISIONS.md) governs approvals. The table below mixes implemented scope with outstanding acceptance and is not a blanket completion claim.
 
 ## Product outcome
 
@@ -27,7 +27,7 @@ One shop per tenant and one assigned shop per ordinary account is the P-01 defau
 
 ### Public price comparison
 
-Visitors may compare advertised prices for comparable products manually and through basic directory filters. Do not claim automatic equivalence across different brands, specifications, packaging or units. A canonical cross-shop product matching/ranking engine is deferred; show shop/product/unit clearly. Stock availability is current information, not a reservation or purchase guarantee. P-03 proposes status-only availability; exact public quantities require explicit approval.
+Visitors may compare advertised prices for comparable products manually and through basic directory filters. Do not claim automatic equivalence across different brands, specifications, packaging or units. A canonical cross-shop product matching/ranking engine is deferred; show shop/product/unit clearly. Stock availability is current information, not a reservation or purchase guarantee. P-03 approved status-only availability; exact public quantities remain private.
 
 ### Localization
 
@@ -41,11 +41,11 @@ UI and primary validation messages support English, Amharic and Afaan Oromo. Int
 - Card/mobile-money gateways, split payments, FX/multi-currency and automated recurring billing.
 - Purchase orders/payables/general ledger and statutory/fiscal invoice certification.
 - Multiple warehouses/branches, stock transfers, packaging/unit conversion, manufacturing and variants without a separate requirement.
-- Source installer/browser migrations/global SMTP controls in tenant UI.
+- Global SMTP and deployment controls in tenant UI. Fresh cPanel installation has a guarded browser wizard outside the tenant workspace.
 - Custom/ad-hoc non-stock POS lines for new sales; preserve legacy records and their schema meaning without enabling the workflow.
 - Advanced offers, invoice-wide discounts, predictive analytics, real-time push infrastructure and microservices.
 
-## Delivery phases and reuse first
+## Historical delivery phases and reuse plan
 
 | Phase | Goal | Existing material to adapt | Gate |
 | --- | --- | --- | --- |
@@ -73,8 +73,8 @@ Manual plan provisioning/eligibility prerequisites are implemented with accounts
 9. Public visitor browses published shop/products in the three-language interface; hidden shops/items/private fields never enter public payloads.
 10. Attempted cross-tenant access, quota overflow, suspended account/tenant and expired assignment follow the approved denied/exception behavior with preserved history.
 
-This remains the full future release scenario. Account, provisioning/staff, catalog, public discovery and new-stock receiving/count-review workflows now exist. Count adjustment posting, tills/POS, returns/refunds, expenses and financial reports are not operational. Review current routes in `routes/web.php`; the original home/OTP-only snapshot is obsolete.
+This scenario is partly operational: account provisioning, staff, catalog, public discovery, supplier receiving, cash checkout, tills, original-sale returns, expenses and reports have working local flows. Count adjustment posting and an opening-stock valuation workflow remain unavailable. Review current routes in `routes/web.php` and the release-specific test record; the original home/OTP-only snapshot is obsolete.
 
 ## Readiness and unresolved gates
 
-P-01/P-02/P-04/P-06/P-07 are approved in the dated register; P-03 status-only availability and P-05 customer returns are approved; stock corrections, opening stock and P-08 remain pending before their dependent features. New-stock inventory is verified in isolated environments, but legacy precision/provenance reconciliation and persistent database migration remain blocked pending evidence and separate operational authorization. Counts can be reviewed but cannot post valuation changes. Production release also requires actual mail delivery, deployment/session/media checks and verified backup restoration. See [deployment readiness](../operations/DEPLOYMENT_READINESS.md) and [legacy cutover](../operations/LEGACY_INVENTORY_CUTOVER.md). No additional business policy is approved by this document.
+P-01/P-02/P-03/P-04/P-06/P-07 and the customer-return portion of P-05 are approved in the dated register. Opening/correction valuation and P-08 remain open. New-stock retail is verified in isolated environments, but legacy precision/provenance reconciliation remains blocked for affected data pending evidence and separate operational authorization. Counts can be reviewed but cannot post valuation changes. The operator reports a working Yegara deployment; recorded host checks and a restore exercise remain separate evidence. See [deployment readiness](../operations/DEPLOYMENT_READINESS.md) and [legacy cutover](../operations/LEGACY_INVENTORY_CUTOVER.md). No additional business policy is approved by this document.

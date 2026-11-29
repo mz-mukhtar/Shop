@@ -5,6 +5,9 @@
 *.html diff=html
 *.md diff=markdown
 *.php diff=php
+*.mp4 -diff -text
+*.pdf -diff -text
+*.zip -diff -text
 
 /.github export-ignore
 CHANGELOG.md export-ignore

@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Date: 2026-11-15. See [overview](ARCHITECTURE_OVERVIEW.md) for source-prefix conventions. This register began in Phase 0; its original source observations are historical. The [architecture overview](ARCHITECTURE_OVERVIEW.md) describes current code; historical phase reports are archived externally. Dated product approvals below govern dependent implementation.
+Date: 2026-11-15, updated through 2026-11-29. See [overview](ARCHITECTURE_OVERVIEW.md) for source-prefix conventions. This register began in Phase 0; its original source observations and dated superseded status statements are historical. The latest P-03 and P-05 entries below govern their current approval scope. The [architecture overview](ARCHITECTURE_OVERVIEW.md) describes current code.
 
 ## Status and approval rules
 
@@ -52,7 +52,7 @@ Adopted unchanged: **Q-01, M-01, L-01, S-01 and X-01** in `DOMAIN_CONTRACTS.md`,
 
 Legacy conversion is additive and restartable: preserve original quantities, posted amounts and provenance; validate SQLite REAL/decimal precision; block ambiguous rows rather than invent exact pools, supplier documents or historical FIFO dates. No retroactive accounting recalculation. Persistent development/production migrations still require separate authorization; this phase uses disposable databases/clones only.
 
-**P-03, P-05 and P-08 remain unapproved.** Public availability-only behavior stays unchanged; returns/refunds, valuation-dependent count posting, gains/losses and write-offs remain unavailable; catalog-content translation remains deferred. P-01/P-02/P-06/P-07 remain approved and unchanged.
+**Historical status on 2026-11-15:** P-03, P-05 and P-08 were then unapproved. Public availability-only behavior stayed unchanged; returns/refunds, valuation-dependent count posting, gains/losses and write-offs were then unavailable; catalog-content translation remained deferred. P-01/P-02/P-06/P-07 remained approved and unchanged. Later P-03 and customer-return P-05 approvals appear below.
 
 Adopted pre-annotation documentation SHA-256 fingerprints (the approval/status annotations below do not change numeric contracts):
 
@@ -132,7 +132,7 @@ Phase 1 secures the existing verification endpoints only, with generic accepted 
 
 ## ADR-005 — Inventory authority
 
-**Status:** Accepted architecture; P-04 approved 2026-11-15; P-05 adjustment/return valuation remains unapproved.
+**Status:** Accepted architecture; P-04 approved 2026-11-15. Customer-return valuation was later approved under P-05 on 2026-11-29; adjustment and opening valuation remain unapproved.
 
 **Evidence:** A uses batch remaining quantities (`A:database/migrations/2026_10_14_144351_create_inventory_batch_items_table.php:19`); B mutates product counters with movements (`B:app/Services/StockService.php:48`).
 

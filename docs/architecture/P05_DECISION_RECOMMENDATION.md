@@ -1,5 +1,7 @@
 # P-05 — Return and inventory-adjustment valuation
 
+> Historical proposal prepared against `30dfe30729514485b5007a74c78c44b918977c36`. Its then-current source observations are not current release status. The [decision register](ARCHITECTURE_DECISIONS.md#p-05-customer-returns-decision--2026-11-29) records the approved customer-return portion; stock-correction and opening valuation remain open.
+
 **Partially approved on 2026-11-29.** The Product Owner approved the customer return valuation and disposition rules below. The posting version is `p05-2026-11-29-returns`. The separate correction and opening-stock proposals await approval. The dated P-05 entry in the architecture decision register governs.
 
 **Proposed contract:** `p05-2026-11-16-v1` (P-05 v1). **Proposed adoption date:** 2026-11-16. It becomes effective only through a separate, dated approval by **Mahi Zeki Mukhtar — EthioNext Shop Product Owner**, recorded in the ADR register. If approved later, record the actual approval date; do not backdate it. This proposal neither changes P-04 (`p04-2026-11-15`) nor authorizes implementation or persistent migrations today.

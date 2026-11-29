@@ -42,6 +42,9 @@ Thumbs.db
 /tests/browser/profiles/
 __pycache__/
 
+# Reproducible local Compose runtime; generated values stay private.
+/deploy/docker/.env.local
+
 /.shop-settings.json
 /storage/app/setup-secret
 /storage/app/setup-progress.json

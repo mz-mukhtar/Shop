@@ -1,5 +1,7 @@
 # Local development setup
 
+For a disposable MariaDB and local SMTP environment built from the committed lockfiles, use the [Docker Compose setup](../../deploy/docker/README.md). The manual steps below are for a direct host installation and must not be run against an existing business database.
+
 ## Requirements
 
 Use 64-bit PHP 8.4.1 or later within PHP 8 and Composer 2. The PHP version floor is set by the locked Symfony 8.1 packages. Use Node.js 24 for frontend and browser work. Install PDO SQLite for local development and PDO MySQL for the MariaDB suite. Composer checks the locked packages' other platform dependencies. The [testing guide](TESTING.md) records verified runtime versions.

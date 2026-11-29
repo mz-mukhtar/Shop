@@ -1,5 +1,7 @@
 # EthioNext Shop project and usability audit
 
+> Historical audit snapshot at `30dfe30729514485b5007a74c78c44b918977c36`, with the working-tree changes described below. Its scores, missing-feature list and advisory findings do not describe current `main`. For current capabilities and release evidence, use [README.md](README.md), the [documentation map](docs/README.md) and the [cPanel qualification](releases/cpanel/d394e58/QUALIFICATION.md).
+
 Reviewed on **29 November 2026** in Addis Ababa, using `main` at `30dfe30` with the existing uncommitted inventory error-navigation changes and P-05 proposal. This report focuses on small Ethiopian shop and business owners with limited technical experience.
 
 ## Verdict
@@ -45,7 +47,7 @@ The existing role model includes platform administrator, owner, manager, storeke
 
 ## Visual walkthrough
 
-I inspected rendered Chromium screenshots and exercised synthetic owner flows. The stock receiving screens were also reviewed visually in all three languages. The supplied suites cover 360, 768 and 1,440 CSS-pixel widths. Extra checks used 320×568 for the public and sign-in pages, 360×640 for the workspace, and 667×375 for the open mobile menu. [Desktop screenshots](/tmp/ethionext-owner-audit.iY9WS5aM/screens-desktop.jpg) · [Phone screenshots](/tmp/ethionext-owner-audit.iY9WS5aM/screens-mobile.jpg) · [Receiving in three languages](/tmp/ethionext-owner-audit.iY9WS5aM/screens-languages.jpg)
+I inspected rendered Chromium screenshots and exercised synthetic owner flows. The stock receiving screens were also reviewed visually in all three languages. The supplied suites covered 360, 768 and 1,440 CSS-pixel widths. Extra checks used 320×568 for the public and sign-in pages, 360×640 for the workspace, and 667×375 for the open mobile menu. The audit's temporary screenshot files were not retained in this repository; the observations below are the preserved record.
 
 | Screen | Observed in the browser | Change to make |
 | --- | --- | --- |

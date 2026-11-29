@@ -155,7 +155,7 @@ Example: purchase weights ETB 100 and ETB 200, transport ETB 0.01 = 100 cost uni
 
 ## S-01 — Batch authority and FIFO consumption
 
-Architecture accepted; P-04 batch/FIFO policy approved 2026-11-15. P-05-dependent adjustments/returns remain unapproved.
+Architecture accepted; P-04 batch/FIFO policy approved 2026-11-15. The customer-return portion of P-05 was approved 2026-11-29; valued stock corrections and opening stock remain unapproved.
 
 Available stock is the sum of positive remaining quantities on eligible, posted, saleable batch items for the same tenant/product. Quarantined stock remains on hand but cannot be sold. Reservations, delivery dispatch and negative stock are excluded from MVP.
 

@@ -1,5 +1,7 @@
 # Fresh installation with cPanel File Manager
 
+This procedure matches the qualified `d394e58f4bf00a5373d4b21073483c018f1d28a2` [ZIP](../../releases/cpanel/d394e58/) and an empty dedicated database. The operator reports the Yegara deployment is working; record host and restore acceptance separately in the [cPanel runbook](CPANEL_PREPRODUCTION.md). Existing installed data requires the upgrade procedure, not a fresh installer rerun.
+
 Use a dedicated HTTPS hostname and an empty MariaDB 10.11 or 11.4 database. The ZIP contains PHP, production Composer dependencies and compiled frontend assets. The alternative tar.gz contains the same application. Check the corresponding SHA-256 sidecar on your computer before upload. Keep preproduction under Directory Privacy throughout acceptance.
 
 1. In **Domains**, select a dedicated subdomain with valid AutoSSL. Deny or redirect HTTP before asking for credentials. In **MultiPHP Manager**, select 64-bit PHP 8.4.1 or later within PHP 8. Enable PDO MySQL, ctype, curl, DOM, fileinfo, filter, hash, JSON, libxml/XML, mbstring, OpenSSL, PCRE, session and tokenizer. The host must permit PHP process execution and supply ImageMagick with PNG, JPEG and WebP. The installer checks the usual `/usr/bin` and `/usr/local/bin` locations. If the provider supplies another absolute path to magick or convert, place that path in the private `storage/app/setup-image-path` file with permissions 0600.

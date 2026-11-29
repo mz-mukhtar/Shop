@@ -1,0 +1,16 @@
+Fresh server profile (ordinary user, zero global privileges): 10.11.19-MariaDB-ubu2204	NO_ENGINE_SUBSTITUTION	utf8mb3	InnoDB
+PASS installed web shop day: two FIFO lots, 300 ETB sale, 100 refund, net sales 200, net COGS 80, gross profit 120, drawer variance 0; four-byte Unicode round trip
+PASS web/connected utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS web/reconnected utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS cli/migration utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS cli/installer1 utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS cli/installer2 utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS cli/connected utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS cli/reconnected utf8mb4 ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+PASS received owner invitation, owner verification and administrator recovery over authenticated TLS SMTP; new password reached platform overview
+PASS preferred ZIP installation, requirements/gate, negative DB/SMTP checks, inbox, three plans, sole admin, key retention, closure and OTP login
+Fresh server profile (ordinary user, zero global privileges): 10.11.19-MariaDB-ubu2204	NO_ENGINE_SUBSTITUTION	utf8mb3	InnoDB
+PASS resumed after a committed migration using a new operator session
+PASS split ZIP installation, requirements/gate, negative DB/SMTP checks, inbox, three plans, sole admin, key retention, closure and OTP login
+Fresh server profile (ordinary user, zero global privileges): 10.11.19-MariaDB-ubu2204	NO_ENGINE_SUBSTITUTION	utf8mb3	InnoDB
+PASS interrupted MariaDB migration preserved evidence and key; retry stopped safely

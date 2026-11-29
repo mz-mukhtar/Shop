@@ -1,8 +1,8 @@
 # cPanel preproduction runbook
 
-Phase 0 deploys one restricted Laravel application on a dedicated subdomain. Build Vite assets off-host and ship Composer's production dependencies. This runbook applies to a separately authorized, empty preproduction environment. Use synthetic shops, accounts and stock. Keep the checkout's legacy data and all contents of an archived Shop.zip out of the package and target.
+This runbook deploys one Laravel application on a dedicated cPanel subdomain. Build Vite assets off-host and ship Composer's production dependencies. For a fresh install use a separate, empty database and the [qualified ZIP](../../releases/cpanel/d394e58/). Keep legacy data and all contents of an archived Shop.zip out of a fresh target.
 
-**Host acceptance is pending.** No authorized cPanel hostname, account, database or SMTP provider was available. Local evidence is in the [verification baseline](../development/TESTING.md). Record the date, release commit and redacted evidence beside each host check. Use **Verified** only after the actual host passes, **Blocked** when a proven provider limitation prevents the check, or **Pending host access** until then.
+**Host status, 2026-11-30:** the operator reports that the Yegara deployment works. A completed redacted host acceptance matrix and restore record have not been filed in this repository. The matrix below therefore says **Evidence pending** rather than claiming a failed host or independently verified acceptance. Local qualification is in the [candidate record](../../releases/cpanel/d394e58/QUALIFICATION.md). Record date, exact release commit and redacted host evidence for each check; mark **Verified** only after that host check is recorded.
 
 For a fresh packaged installation, follow the [File Manager and browser setup guide](WEB_INSTALLER.md). The CLI sequence below remains available for existing installations and upgrades. Back up the web installer’s private `.shop-settings.json` alongside `.env`.
 
@@ -10,27 +10,27 @@ For a fresh packaged installation, follow the [File Manager and browser setup gu
 
 | Area | Requirement | Actual host evidence to record | Status |
 | --- | --- | --- | --- |
-| PHP runtime | 64-bit PHP **8.4.1+ within PHP 8**, required extensions and PDO MySQL. Confirm web, CLI, Composer, Artisan and cron PHP if added. | MultiPHP setting, protected one-time web results, absolute CLI path and platform check output. No host evidence supplied. | **Pending host access** |
-| Database | Separate database and scoped account. MariaDB 10.11 or 11.4, InnoDB, utf8mb4 database default and strict app sessions. | Operator reports Yegara 10.11.19-MariaDB-cll-lve, InnoDB, phpMyAdmin session NO_ENGINE_SUBSTITUTION and an initial utf8mb3 schema. Provider application-session and ledger acceptance remain pending. | **Pending host access** |
-| Document root | Laravel public as root, or a split root with matching assets and a private entry point. | cPanel Domains setting, actual paths, front controller, authenticated deep link, hashed JS/CSS. No host evidence supplied. | **Pending host access** |
-| Public exposure | Source, environment, vendor, Git, media and backups outside all web roots. Access gate covers Laravel and assets. | Denials on the designated host, aliases and parent paths, working host PHP handler and merged access/rewrite rules. No host evidence supplied. | **Pending host access** |
-| Media | ImageMagick, PNG/JPEG/WebP, private writes, limited coder/resources, authorized reads and PHP web process execution. | Web upload/render and rejection evidence, ImageMagick path/version, policy and private path checks. No host evidence supplied. | **Pending host access** |
-| HTTPS and app config | Valid TLS, separate credentials and stable key, HTTPS app URL, debug disabled and secure host-scoped cookies. | TLS chain, HTTP redirect/denial, cookie attributes, `/up`, assets, authenticated pages and access restriction. No host evidence supplied. | **Pending host access** |
-| Mail | Authenticated SMTP with TLS, permitted sender and HTTPS links. | Arrival and completion of invitation, verification and password reset in controlled inboxes. Local SMTP sink evidence is separate. No provider evidence supplied. | **Pending host access** |
-| CLI and scheduling | Fresh browser setup under Directory Privacy, or trusted Terminal/SSH or provider CLI. Upgrades require an authorized CLI path. No worker or cron needed for Phase 0. | Verified channel, absolute PHP and Artisan paths and execution as the intended app operator. No host evidence supplied. | **Pending host access** |
-| Recovery | Consistent database/media backup and protected configuration/key restore to a separate target. | Restore evidence covering fresh sign-in, private image and a representative inventory reconciliation. No host evidence supplied. | **Pending host access** |
+| PHP runtime | 64-bit PHP **8.4.1+ within PHP 8**, required extensions and PDO MySQL. Confirm web, CLI, Composer, Artisan and cron PHP if added. | MultiPHP setting, protected one-time web results, absolute CLI path and platform check output. No redacted evidence filed. | **Evidence pending** |
+| Database | Separate database and scoped account. MariaDB 10.11 or 11.4, InnoDB, utf8mb4 database default and strict app sessions. | Earlier operator report identified Yegara 10.11.19-MariaDB-cll-lve and an initial utf8mb3 schema. Record actual installed schema and application-session/ledger checks. | **Evidence pending** |
+| Document root | Laravel public as root, or a split root with matching assets and a private entry point. | cPanel Domains setting, actual paths, front controller, authenticated deep link, hashed JS/CSS. No redacted evidence filed. | **Evidence pending** |
+| Public exposure | Source, environment, vendor, Git, media and backups outside all web roots. Access gate covers Laravel and assets. | Denials on the designated host, aliases and parent paths, working host PHP handler and merged access/rewrite rules. No redacted evidence filed. | **Evidence pending** |
+| Media | ImageMagick, PNG/JPEG/WebP, private writes, limited coder/resources, authorized reads and PHP web process execution. | Web upload/render and rejection evidence, ImageMagick path/version, policy and private path checks. No redacted evidence filed. | **Evidence pending** |
+| HTTPS and app config | Valid TLS, separate credentials and stable key, HTTPS app URL, debug disabled and secure host-scoped cookies. | TLS chain, HTTP redirect/denial, cookie attributes, `/up`, assets, authenticated pages and access restriction. No redacted evidence filed. | **Evidence pending** |
+| Mail | Authenticated SMTP with TLS, permitted sender and HTTPS links. | Arrival and completion of invitation, verification and password reset in controlled inboxes. Local SMTP sink evidence is separate. No redacted provider evidence filed. | **Evidence pending** |
+| CLI and scheduling | Fresh browser setup under Directory Privacy, or trusted Terminal/SSH or provider CLI. Upgrades require an authorized CLI path. No worker or cron needed for this release. | Verified channel, absolute PHP and Artisan paths and execution as the intended app operator. No redacted evidence filed. | **Evidence pending** |
+| Recovery | Consistent database/media backup and protected configuration/key restore to a separate target. | Restore evidence covering fresh sign-in, private image and a representative inventory reconciliation. No redacted evidence filed. | **Evidence pending** |
 
 ## 1. Build and inspect the release
 
 Use Git, Python 3.12+, Composer 2, 64-bit PHP with PDO MySQL, and Node.js 24/npm in a trusted build environment. The helper reads a committed source snapshot through Git, uses both lockfiles, stages production Composer dependencies and builds Vite through `npm ci` and `npm run build`. The runtime archive contains PHP source, migrations, compiled assets and their manifests, initial empty runtime directories, and production vendors. Its SHA-256 and exact Git source commit identify the candidate.
 
 ~~~bash
-python3 docs/operations/build-cpanel-release.py --commit HEAD --output release-artifacts
+python3 docs/operations/build-cpanel-release.py --commit d394e58f4bf00a5373d4b21073483c018f1d28a2 --output release-artifacts
 # Optionally add --php /absolute/php --composer /absolute/composer.phar.
 cd release-artifacts
-release_archive=ethionext-shop-COMMITPREFIX-cpanel.tar.gz
+release_archive=ethionext-shop-d394e58f4bf0-cpanel.zip
 sha256sum -c "$release_archive.sha256"
-tar -tzf "$release_archive"
+unzip -tq "$release_archive"
 ~~~
 
 Set the real filename before verifying it. Check `RELEASE.json` inside the archive for the exact commit and build versions. Upload only the runtime archive. A separate source-review Git bundle, if supplied, stays off-host. The runtime archive excludes environment files, keys, backup dumps, logs, test/demo data, repository metadata, Node dependencies and uncompiled frontend source. If replacing bundled production vendor files, use the verified host PHP to run `composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction` against the extracted lockfile. Upgrading dependencies on-host would invalidate the release evidence.

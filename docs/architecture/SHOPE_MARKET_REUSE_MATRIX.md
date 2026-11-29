@@ -1,5 +1,7 @@
 # Shope_Market reuse matrix
 
+> Historical source comparison and adaptation plan. Shope_Market is a read-only reference, not a deployed dependency. Use the [architecture overview](ARCHITECTURE_OVERVIEW.md) for current EthioNext Shop components.
+
 Date: 2026-11-15. **Shope_Market remains strictly read-only. No code/assets/tests were copied.** A/B source prefixes are defined in [overview](ARCHITECTURE_OVERVIEW.md).
 
 Destinations below are **proposed target paths** unless explicitly called existing. Their spelling describes integration intent, not generated scaffolding. Keep one implementation per concern; use the target dependency set and Laravel 13 APIs confirmed at implementation time.

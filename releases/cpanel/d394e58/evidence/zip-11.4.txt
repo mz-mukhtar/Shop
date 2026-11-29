@@ -1,0 +1,3 @@
+Fresh server profile (ordinary user, zero global privileges): 11.4.13-MariaDB-ubu2404	NO_ENGINE_SUBSTITUTION	utf8mb3	InnoDB
+PASS resumed after a committed migration using a new operator session
+PASS split ZIP installation, requirements/gate, negative DB/SMTP checks, inbox, three plans, sole admin, key retention, closure and OTP login

@@ -1,5 +1,7 @@
 # Testing and verification
 
+The current cPanel candidate is `d394e58f4bf00a5373d4b21073483c018f1d28a2`. Its [qualification record](../../releases/cpanel/d394e58/QUALIFICATION.md) reports 313/313 PHPUnit passes on MariaDB 10.11 and 11.4, 282 SQLite passes with 31 engine-specific skips, production ZIP integrity and extracted-installer browser checks. These are local results; the operator separately reports a working Yegara deployment. The older phase baselines below are dated comparisons, not current pass counts.
+
 Run from the repository root with locked dependencies. Use fresh test runtimes only. `tests/bootstrap.php` refuses persistent SQLite paths, cached application configuration and non-allowlisted MariaDB configurations. Keep any legacy database and archived Shop.zip contents separate.
 
 ## Dependency, setup and CI checks
@@ -100,8 +102,8 @@ The inventory suite searches beyond 500 items, edits and cancels saved drafts, p
 
 For shelf-label acceptance install OpenSSL, Poppler (`pdftoppm`) and ZBar (`zbarimg`) on the test machine. Run `python3 tests/run-browser.py --shelf-label`. The option also works with `--split-document-root` and `--runtime-root`. It creates a disposable loopback TLS certificate, prints a PDF, rasterizes and decodes its QR, then opens the exact URL anonymously before and after changing the price and name. The PDF and raster are written under the reported disposable screenshots directory. Verify separately with printed stock and physical phones.
 
-## Cash retail checkpoints
+## Historical cash retail checkpoint
 
 Use the same isolated SQLite, MariaDB 11.4 and Chromium commands above. The inventory browser suite now prints and decodes the counter product label when `--shelf-label` is selected, posts two supplier receipts, associates an offline customer, sells across both lots, approves and posts a return, reconciles the till, reverses an expense and reads the report. The account and catalog browser suites continue to exercise invitation, recovery, onboarding, product photos and publication. Use `--split-document-root` and then `--runtime-root PATH --split-document-root --shelf-label` with the extracted candidate.
 
-The cash retail checkpoint contains 300 PHP tests. SQLite passes 270 and skips 30 engine-specific tests. MariaDB passes 300, including independent-process receipt, checkout and refund races. `CashCheckoutTest`, `CustomerReturnsTest`, `OwnerReportsTest` and `InventoryConcurrencyTest` cover the ledger and authorization regressions. Use the release-specific handoff for artifact paths, results and checksums.
+The pre-installer cash retail checkpoint contained 300 PHP tests. SQLite passed 270 and skipped 30 engine-specific tests. MariaDB passed 300, including independent-process receipt, checkout and refund races. `CashCheckoutTest`, `CustomerReturnsTest`, `OwnerReportsTest` and `InventoryConcurrencyTest` cover the ledger and authorization regressions. The later `d394e58` candidate's 313-test result is recorded at the top of this page and in its qualification record.

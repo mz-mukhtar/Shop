@@ -1,6 +1,6 @@
 # Database compatibility and migration plan
 
-Status: **M4–M6 approved under P-04 on 2026-11-15 by Mahi Zeki Mukhtar**; P-05-dependent adjustment/return structures remain gated. The original Phase 0 planning work generated/executed no migrations. Current upgrade/cutover status is maintained in the [migration runbook](../operations/DATABASE_MIGRATIONS.md) and [legacy cutover guide](../operations/LEGACY_INVENTORY_CUTOVER.md). See ADR-005–010/012 and [domain contracts](DOMAIN_CONTRACTS.md). P-04 accounting contracts are approved; P-05 valuation changes remain unapproved; tenancy/entitlements have the approvals identified in the ADR register.
+Status: historical migration plan and entity mapping. **M4–M6 were approved under P-04 on 2026-11-15 by Mahi Zeki Mukhtar**; the customer-return portion of P-05 was approved on 2026-11-29 and is implemented. Stock-correction and opening valuation remain gated. This plan's proposed schema/phase descriptions are not an inventory of current migration files. Current upgrade/cutover status is maintained in the [migration runbook](../operations/DATABASE_MIGRATIONS.md) and [legacy cutover guide](../operations/LEGACY_INVENTORY_CUTOVER.md); current components are in the [architecture overview](ARCHITECTURE_OVERVIEW.md).
 
 ## Preserve the target domain
 
