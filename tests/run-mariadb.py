@@ -1,15 +1,18 @@
-"""Run the existing guarded suite in an ephemeral MariaDB 11.4 container."""
+"""Run the existing guarded suite in an ephemeral MariaDB container."""
 
+import argparse
 import os
 from pathlib import Path
 import secrets
 import subprocess
-import sys
 import tempfile
 import time
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, add_help=False)
+    parser.add_argument("--mariadb", choices=["10.11.19", "11.4"], default="11.4")
+    args, phpunit_args = parser.parse_known_args()
     base = Path(__file__).resolve().parents[1]
     suffix = secrets.token_hex(4)
     name = "ethionext-tests-" + suffix
@@ -29,7 +32,7 @@ def main():
             "docker", "run", "-d", "--rm", "--pull=never", "--name", name,
             "--label", "ethionext.disposable=tests", "--tmpfs",
             "/var/lib/mysql:rw,nosuid,size=768m", "--env-file", str(settings),
-            "-p", "127.0.0.1::3306", "mariadb:11.4",
+            "-p", "127.0.0.1::3306", f"mariadb:{args.mariadb}", "--sql-mode=NO_ENGINE_SUBSTITUTION",
         ], check=True, stdout=subprocess.DEVNULL)
         started = True
         port = subprocess.check_output(
@@ -47,6 +50,10 @@ def main():
             time.sleep(1)
         else:
             raise RuntimeError("Disposable MariaDB did not become ready.")
+        version = subprocess.check_output(["docker", "exec", "-e", "MYSQL_PWD", name, "mariadb", "-uethionext_test", "-NB",
+                                           database, "-e", "SELECT VERSION(), @@SESSION.sql_mode, @@default_storage_engine"],
+                                          env=os.environ | {"MYSQL_PWD": password}, text=True).strip()
+        print("Server and default session:", version, flush=True)
         env = os.environ | {
             "APP_ENV": "testing", "DB_CONNECTION": "mysql", "DB_URL": "",
             "DB_HOST": "127.0.0.1", "DB_PORT": port.rsplit(":", 1)[1],
@@ -54,7 +61,7 @@ def main():
             "DB_PASSWORD": password, "ETHIONEXT_TEST_MYSQL": "1",
         }
         result = subprocess.run(
-            ["php", "vendor/bin/phpunit", *sys.argv[1:], "--do-not-cache-result"],
+            ["php", "vendor/bin/phpunit", *phpunit_args, "--do-not-cache-result"],
             cwd=base, env=env, capture_output=True, text=True,
         )
         output = result.stdout + result.stderr

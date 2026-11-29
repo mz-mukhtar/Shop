@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import zipfile
 
 
@@ -94,19 +95,24 @@ class Browser:
 
 
 @contextmanager
-def database(root, password):
+def database(root, password, series):
     name = "shop-installer-" + secrets.token_hex(4)
     file = root / "database.env"
     file.write_text("MARIADB_ROOT_PASSWORD=" + password + "\nMARIADB_DATABASE=shop_fresh\nMARIADB_USER=shop_operator\nMARIADB_PASSWORD=" + password + "\n")
     subprocess.run(["docker", "run", "--rm", "--pull=never", "-d", "--name", name, "--tmpfs", "/var/lib/mysql:rw,nosuid,size=768m",
-                    "--env-file", str(file), "-p", "127.0.0.1::3306", "mariadb:11.4"], check=True, stdout=subprocess.DEVNULL)
+                    "--env-file", str(file), "-p", "127.0.0.1::3306", f"mariadb:{series}", "--sql-mode=NO_ENGINE_SUBSTITUTION", "--character-set-server=utf8mb3", "--collation-server=utf8mb3_general_ci"], check=True, stdout=subprocess.DEVNULL)
     try:
         wait(lambda: subprocess.run(["docker", "exec", name, "healthcheck.sh", "--connect", "--innodb_initialized"],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0, "MariaDB startup")
-        def query(sql):
-            return subprocess.check_output(["docker", "exec", "-i", "-e", "MYSQL_PWD", name, "mariadb", "-uroot", "-NB"],
+        def query(sql, user="root"):
+            return subprocess.check_output(["docker", "exec", "-i", "-e", "MYSQL_PWD", name, "mariadb", "--default-character-set=utf8mb4", "-u" + user, "-NB"],
                                            input=sql, text=True, env=os.environ | {"MYSQL_PWD": password}).strip()
         query("CREATE DATABASE shop_existing; GRANT ALL ON shop_existing.* TO 'shop_operator'@'%'; CREATE TABLE shop_existing.keep_me(id INT);")
+        query("CREATE DATABASE shop_cli CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON shop_cli.* TO 'shop_operator'@'%';"
+              "CREATE DATABASE shop_restricted; GRANT SELECT ON shop_restricted.* TO 'shop_operator'@'%';")
+        profile = query("USE shop_fresh; SELECT VERSION(), @@session.sql_mode, @@character_set_database, @@default_storage_engine;", "shop_operator")
+        print("Fresh server profile:", profile, flush=True)
+        assert profile.split("\t")[1:] == ["NO_ENGINE_SUBSTITUTION", "utf8mb3", "InnoDB"]
         yield subprocess.check_output(["docker", "port", name, "3306/tcp"], text=True).strip().split(":")[-1], query
     finally:
         subprocess.run(["docker", "stop", "-t", "3", name], stdout=subprocess.DEVNULL, check=True)
@@ -133,12 +139,14 @@ def verify_account_messages(browser, origin, admin, mailbox):
     visible("plan_id")
     options = browser.run("return Array.from(document.querySelector('[name=plan_id]').options).filter(o=>o.value).map(o=>o.value)")
     assert len(options) == 3
-    browser.fill({"plan_id": options[0]})
+    browser.fill({"plan_id": options[-1]})
     browser.submit()
     visible("current_password")
     browser.fill({"current_password": admin["password"]})
     browser.submit()
     invitation = received(owner, "resetUrl")
+    wait(lambda: browser.run(r"return /^\/platform\/shops\/\d+$/.test(location.pathname)"), "New shop detail")
+    detail = browser.run("return location.pathname")
     assert invitation.startswith(origin + "/invitation#")
     request(browser.url + "/cookie", method="DELETE")
     browser.visit(invitation)
@@ -172,9 +180,82 @@ def verify_account_messages(browser, origin, admin, mailbox):
     browser.fill({"email": admin["email"], "password": replacement})
     browser.submit()
     wait(lambda: browser.run("return location.pathname==='/platform'"), "Recovered admin signed in")
+    return detail, replacement, owner, new_password
 
 
-def scenario(archive, layout, evidence):
+
+def verify_shop_day(browser, origin, account, query):
+    detail, admin_password, owner, owner_password = account
+
+    def api(path, data=None, inertia=False):
+        result = browser.run("""const [path, data, inertia]=arguments;
+            const token=document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN=')).split('=').slice(1).join('=');
+            const headers={Accept:'application/json','Content-Type':'application/json','X-XSRF-TOKEN':decodeURIComponent(token)};
+            if(inertia) headers['X-Inertia']='true';
+            return fetch(path,{method:data===null?'GET':'POST',headers,body:data===null?null:JSON.stringify(data)})
+                .then(async r=>({status:r.status, payload:(r.ok && r.headers.get('content-type')?.includes('application/json'))
+                    ?await r.json():null, path:new URL(r.url).pathname}));""", path, data, inertia)
+        assert result["status"] == 200, (path, result["status"])
+        return result["payload"] if result["payload"] is not None else result["path"]
+
+    def operation(path, data):
+        return api("/shop/" + path, data | {"operation_key": str(uuid.uuid4())})
+
+    api(detail + "/status", {"status": "active", "current_password": admin_password})
+    request(browser.url + "/cookie", method="DELETE")
+    browser.visit(origin + "/login")
+    wait(lambda: browser.run("return !!document.querySelector('[name=password]')"), "Owner sign in")
+    browser.fill({"email": owner, "password": owner_password})
+    browser.submit()
+    wait(lambda: browser.run("return location.pathname==='/shop'"), "Active owner workspace")
+    name = "የቡና ፍሬ 🌱"
+    api("/shop/products", {"sku": "QA-COFFEE", "name": name, "selling_price": "100.00", "unit": "pcs"})
+    api("/shop/suppliers", {"name": "የቡና ማህበር"})
+    item = api("/shop/receipts/lookup/products?q=QA-COFFEE")["items"][0]
+    assert item["name"] == name
+    supplier = api("/shop/receipts/lookup/suppliers")["items"][0]
+    for quantity, cost in [("2", "40"), ("3", "50")]:
+        receipt = operation("receipts", {"supplier_id": supplier["id"], "received_date": "2026-11-29",
+                            "transport_total": "0", "labor_total": "0", "lines": [{"product_id": item["id"],
+                            "unit": "pcs", "quantity": quantity, "unit_purchase_cost": cost, "stock_status": "saleable"}]})
+        assert receipt.startswith("/shop/receipts/") and receipt.rsplit("/", 1)[1].isdigit()
+        api(receipt + "/post", {"confirmed": True, "lock_version": 1, "operation_key": str(uuid.uuid4())})
+    till = operation("sales/drawer/till.create", {"name": "Front counter"})["id"]
+    drawer = operation("sales/drawer/cash.open", {"till": till, "amount": "100"})["id"]
+    cart = {"session": drawer, "lines": [{"product_id": item["id"], "unit": "pcs", "quantity": "3"}]}
+    quote = api("/shop/sales/quote", cart)
+    assert quote["total"] == "300.00"
+    sale = operation("sales/checkout", cart | {"tender": "350", "token": quote["token"]})["id"]
+    line = int(query("SELECT id FROM shop_fresh.sale_lines WHERE sale_id=" + str(int(sale))))
+    assert query("SELECT total_cogs_minor FROM shop_fresh.sales") == "13000"
+    operation("settings/returns", {"mode": "one", "staff": []})
+    refund = operation("returns/request/" + str(sale), {"items": [{"line": line, "quantity": "1", "disposition": "resellable"}],
+                       "reason": "Customer return", "evidence": "Inspected", "session": drawer})["id"]
+    operation("returns/approve/" + str(refund), {"version": 1})
+    operation("returns/post/" + str(refund), {"version": 1})
+    assert query("SELECT refund_minor,reversed_cogs_minor FROM shop_fresh.customer_returns").split() == ["10000", "5000"]
+    operation("sales/drawer/cash.close", {"session": drawer, "amount": "300"})
+    totals = api("/shop/reports", inertia=True)["props"]["totals"]
+    assert [totals[k] for k in ("net_sales", "net_cogs", "gross_profit", "variance")] == [20000, 8000, 12000, 0]
+    print("PASS installed web shop day: two FIFO lots, 300 ETB sale, 100 refund, net sales 200, net COGS 80, gross profit 120, drawer variance 0; four-byte Unicode round trip", flush=True)
+
+
+def verify_sessions(app, root, env):
+    subprocess.run(["php", str(BASE / "tests/fixtures/mariadb-session.php")], cwd=app, env=env, check=True)
+    for runtime in ("web", "cli"):
+        samples = json.loads((root / (runtime + "-session.json")).read_text())
+        assert samples["connected"]["id"] != samples["reconnected"]["id"]
+        if runtime == "cli":
+            assert samples["installer1"]["id"] != samples["installer2"]["id"] and "migration" in samples
+        for label, sample in samples.items():
+            expected_database = "shop_fresh" if runtime == "web" or label.startswith("installer") else "shop_cli"
+            assert sample["db"] == expected_database
+            assert sample["server_mode"] == "NO_ENGINE_SUBSTITUTION" and sample["charset"] == "utf8mb4"
+            assert {"STRICT_TRANS_TABLES", "NO_ENGINE_SUBSTITUTION", "ONLY_FULL_GROUP_BY"} <= set(sample["mode"].split(","))
+            print(f"PASS {runtime}/{label} {sample['charset']} {sample['mode']}", flush=True)
+
+
+def scenario(archive, layout, evidence, series):
     with tempfile.TemporaryDirectory(prefix="ethionext-phase3-", dir="/tmp") as temp, ExitStack() as stack:
         root = Path(temp)
         app = root / "ethionext-shop"
@@ -186,7 +267,7 @@ def scenario(archive, layout, evidence):
         secret_file.chmod(0o600)
         password = secrets.token_hex(12) + """ ' "$ punctuation"""
         (root / "smtp-password").write_text(password)
-        dbport, query = stack.enter_context(database(root, password))
+        dbport, query = stack.enter_context(database(root, password, series))
         key, cert = root / "key.pem", root / "cert.pem"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1",
                         "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
@@ -204,6 +285,9 @@ def scenario(archive, layout, evidence):
 if (isset($_SERVER['HTTP_X_FIXTURE_HTTPS'])) { $_SERVER['HTTPS']='on'; }
 if (!is_file(__DIR__.'/deny')) { $_SERVER['REMOTE_USER']='controlled-fixture'; }
 if (is_file(__DIR__.'/bad-root')) { $_SERVER['DOCUMENT_ROOT']=__DIR__; }
+if ($_SERVER['REQUEST_URI']==='/platform' && is_file(__DIR__.'/ethionext-shop/.env')) {
+    register_shutdown_function(static function () { require """ + repr(str(BASE / "tests/fixtures/mariadb-session.php")) + """; });
+}
 return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php")) + ";")
         plain, secure, chrome = port(), port(), port()
         origin = "https://127.0.0.1:" + str(secure)
@@ -252,7 +336,19 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         db["db_password"] = password
         browser.fill(db); browser.submit()
         wait(lambda: browser.run("return document.body.innerText.includes('already contains')"), "Nonempty database denial")
+        assert "ALTER DATABASE" not in browser.run("return document.body.innerText")
+        assert query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='shop_existing'") == "1"
+        db["database"] = "shop_restricted"
+        browser.fill(db); browser.submit()
+        wait(lambda: browser.run("return document.body.innerText.includes('Missing database privileges')"), "Restricted user guidance")
         db["database"] = "shop_fresh"
+        browser.fill(db); browser.submit()
+        wait(lambda: browser.run("return document.body.innerText.includes('verified empty database uses utf8mb3')"), "Empty schema charset guidance")
+        correction = "ALTER DATABASE `shop_fresh` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        assert correction in browser.run("return document.body.innerText")
+        assert query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='shop_fresh'") == "0"
+        query(correction, "shop_operator")
+
         browser.fill(db); browser.submit()
         browser.heading("Configure site and mail")
         shot("03-mail")
@@ -340,7 +436,9 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
         status(origin + "/setup", 404, "POST")
         assert query("SELECT COUNT(*) FROM shop_fresh.users") == "1"
         if layout == "preferred":
-            verify_account_messages(browser, origin, admin, mailbox)
+            account = verify_account_messages(browser, origin, admin, mailbox)
+            verify_shop_day(browser, origin, account, query)
+            verify_sessions(app, root, env)
             if evidence:
                 for name in ("verification", "invitation", "recovery"):
                     html = root / ("redacted-" + name + ".html")
@@ -354,6 +452,7 @@ return require """ + repr(str(app / "vendor/laravel/framework/src/Illuminate/Fou
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--mariadb", choices=["10.11.19", "11.4"], default="11.4")
     parser.add_argument("--layout", action="append", choices=["preferred", "split", "interrupted"])
     parser.add_argument("--evidence", type=Path)
     args = parser.parse_args()
@@ -361,4 +460,4 @@ if __name__ == "__main__":
     if args.evidence:
         args.evidence.mkdir(exist_ok=True, parents=True)
     for layout in args.layout or ["preferred", "split", "interrupted"]:
-        scenario(args.archive, layout, args.evidence)
+        scenario(args.archive, layout, args.evidence, args.mariadb)

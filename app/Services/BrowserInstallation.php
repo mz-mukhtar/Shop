@@ -226,8 +226,7 @@ final class BrowserInstallation
                 }
                 $settings = ['database.default' => 'mysql', 'database.connections.mysql.url' => null, 'database.connections.mysql.host' => $this->host('db_host'), 'database.connections.mysql.port' => $this->port('db_port'), 'database.connections.mysql.database' => $name, 'database.connections.mysql.username' => $this->value('db_user'), 'database.connections.mysql.password' => $this->value('db_password')];
                 $database = new InstallationDatabase($settings);
-                $this->state['engine'] = $database->version();
-                $database->ensureEmpty();
+                $this->state['engine'] = $database->qualify(fresh: true);
                 $this->state['config'] = $settings;
                 $this->state['step'] = 'mail';
                 break;
@@ -300,7 +299,7 @@ final class BrowserInstallation
     private function install(): void
     {
         $database = new InstallationDatabase($this->state['config']);
-        $database->version();
+        $database->qualify(fresh: false);
         $database->claim($this->state['id'], $this->release, $this->state['step'] === 'ready');
         $this->boot();
         $this->state['step'] = 'migrating';

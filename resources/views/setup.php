@@ -28,7 +28,7 @@ $titles = ['gate' => 'Welcome to shop setup', 'database' => 'Connect your databa
 <form method="post" action="/setup"><input type="hidden" name="csrf" value="<?= $escape($_SESSION['csrf']) ?>"><input type="hidden" name="revision" value="<?= (int) ($this->state['revision'] ?? 0) ?>">
 <?php if ($stage === 'gate') {
     $field('One-time setup secret', 'secret', 'password'); ?><button>Start setup</button>
-<?php } elseif ($stage === 'database') { ?><p>Create an empty MariaDB 11.4 database in cPanel and assign its user to that database with the migration privileges.</p><div class="grid">
+<?php } elseif ($stage === 'database') { ?><p>Create an empty MariaDB 10.11 or 11.4 database in cPanel and assign its user to that database with the migration privileges.</p><div class="grid">
 <?php $field('Database host', 'db_host', 'text', 'localhost');
     $field('Port', 'db_port', 'number', '3306'); ?></div>
 <?php $field('Full prefixed database name', 'database');

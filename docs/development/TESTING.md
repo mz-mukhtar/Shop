@@ -25,13 +25,15 @@ APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_URL='' ETHIONEXT_TE
 
 For focused work append a test path or `--filter`. `composer test` selects the same in-memory environment without changing existing caches. The bootstrap isolates runtime files, views, caches, sessions, mail, logs and the app key. If the repository has a generated `bootstrap/cache/config.php`, use a separate checkout without that cache. PHPUnit provides a stable Inertia asset version and bypasses Vite asset rendering, so the PHP suite can run before any frontend build. Chromium verifies the real output.
 
-## Disposable MariaDB 11.4
+## Disposable MariaDB 10.11 and 11.4
 
-Prerequisites: working Docker access, an **already installed** `mariadb:11.4` image and PHP PDO MySQL. Nothing is downloaded by this runner.
+Prerequisites: working Docker access, the **already installed** official image for the selected series and PHP PDO MySQL. Nothing is downloaded by this runner.
 
 ```bash
 python3 tests/run-mariadb.py --order-by=random --random-order-seed=261115
 ```
+
+Run `python3 tests/run-mariadb.py --mariadb 10.11.19` and `python3 tests/run-mariadb.py --mariadb 11.4`. Both runners print the actual server build and start the server with `NO_ENGINE_SUBSTITUTION`. For the packaged acceptance run `python3 tests/run-installer.py /absolute/path/to/release.zip --mariadb 10.11.19`. It uses new databases with the reported utf8mb3 default, corrects only a verified empty schema as the ordinary user, checks strict sessions through reconnects and runs the received-mail and reconciled shop-day journeys.
 
 The runner generates credentials, binds an ephemeral loopback port, creates `ethionext_phase1_test_<8 hex>` with user `ethionext_test`, and opts into the existing strict bootstrap. Data resides on a container tmpfs. Only its own uniquely named container is stopped afterward; the temporary credential file is removed. PHPUnit output remains in the printed temporary path. If interrupted by an uncatchable process kill, identify the uniquely named container and stop that container only; never perform a broad Docker prune.
 
